@@ -2,9 +2,8 @@
 pragma solidity ^0.8.19;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
-/*import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/security/Pausable.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";*/
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
 
 /**
  * @title UserManager
@@ -18,53 +17,53 @@ import "@openzeppelin/contracts/utils/Counters.sol";*/
  * - Système de permissions et rôles
  */
 contract UserManager is Ownable, ReentrancyGuard, Pausable {
-    using Counters for Counters.Counter;
+    uint256 private _userIds;
+    uint256 private _userIdCounter;
 
     // ============================================================================
     // STATE VARIABLES
     // ============================================================================
 
     // Compteur pour les IDs d'utilisateurs
-    Counters.Counter private _userIdCounter;
 
     // Statuts KYC disponibles
     enum KYCStatus {
-        NONE,           // Aucune vérification
-        PENDING,        // En cours de vérification
-        VERIFIED,       // Vérifié avec succès
-        REJECTED,       // Rejeté
-        SUSPENDED       // Suspendu
+        NONE,
+        PENDING,
+        VERIFIED,
+        REJECTED,
+        SUSPENDED
     }
 
     // Niveaux d'utilisateurs
     enum UserLevel {
-        BASIC,          // Utilisateur de base (limites basses)
-        VERIFIED,       // Utilisateur vérifié (limites moyennes)
-        PREMIUM,        // Utilisateur premium (limites élevées)
-        BUSINESS        // Compte business (limites très élevées)
+        BASIC,
+        VERIFIED,
+        PREMIUM,
+        BUSINESS
     }
 
     // Structure représentant un utilisateur
     struct User {
-        uint256 userId;             // ID unique de l'utilisateur
-        string email;               // Email (hashé côté client pour privacy)
-        string country;             // Code pays (ex: "SN", "FR")
-        string phoneHash;           // Hash du numéro de téléphone
-        KYCStatus kycStatus;        // Statut de vérification KYC
-        UserLevel userLevel;        // Niveau de l'utilisateur
-        bool isActive;              // Statut actif/inactif
-        uint256 registrationDate;  // Date d'enregistrement (timestamp)
-        uint256 lastLoginDate;      // Dernière connexion
-        uint256 failedLoginAttempts; // Tentatives de connexion échouées
-        string metadata;            // Métadonnées supplémentaires (JSON)
+        uint256 userId;
+        string email;
+        string country;
+        string phoneHash;
+        KYCStatus kycStatus;
+        UserLevel userLevel;
+        bool isActive;
+        uint256 registrationDate;
+        uint256 lastLoginDate;
+        uint256 failedLoginAttempts;
+        string metadata;
     }
 
     // Structure pour les limites par niveau d'utilisateur
     struct UserLimits {
-        uint256 dailyTransferLimit;    // Limite de transfert quotidien (en wei)
-        uint256 monthlyTransferLimit;  // Limite de transfert mensuel
-        uint256 maxWallets;            // Nombre maximum de wallets
-        bool canCreateBusinessWallet;  // Peut créer des wallets business
+        uint256 dailyTransferLimit;
+        uint256 monthlyTransferLimit;
+        uint256 maxWallets;
+        bool canCreateBusinessWallet;
     }
 
     // ============================================================================
@@ -84,8 +83,8 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     mapping(address => bool) public kycVerifiers;
 
     // Mapping pour suivre les transferts quotidiens/mensuels
-    mapping(address => mapping(uint256 => uint256)) public dailyTransfers;  // user => day => amount
-    mapping(address => mapping(uint256 => uint256)) public monthlyTransfers; // user => month => amount
+    mapping(address => mapping(uint256 => uint256)) public dailyTransfers;
+    mapping(address => mapping(uint256 => uint256)) public monthlyTransfers;
 
     // Mapping pour les emails (pour éviter les doublons)
     mapping(string => bool) public emailExists;
@@ -95,6 +94,9 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
 
     // Liste des adresses d'utilisateurs (pour l'énumération)
     address[] public userAddresses;
+
+    // Adresse du contrat de transfert autorisé à enregistrer les transferts
+    address public transferContract;
 
     // ============================================================================
     // EVENTS
@@ -140,7 +142,11 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     );
 
     // Événements de sécurité
-    event LoginAttempt(address indexed userAddress, bool success, uint256 timestamp);
+    event LoginAttempt(
+        address indexed userAddress,
+        bool success,
+        uint256 timestamp
+    );
     event AccountLocked(address indexed userAddress, uint256 timestamp);
     event AccountUnlocked(address indexed userAddress, uint256 timestamp);
 
@@ -161,7 +167,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      */
     modifier onlyActiveUser() {
         require(isRegistered[msg.sender], "UserManager: User not registered");
-        require(users[msg.sender].isActive, "UserManager: User account deactivated");
+        require(
+            users[msg.sender].isActive,
+            "UserManager: User account deactivated"
+        );
         _;
     }
 
@@ -169,7 +178,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      * @dev Vérifie que l'appelant est un vérificateur KYC autorisé
      */
     modifier onlyKYCVerifier() {
-        require(kycVerifiers[msg.sender] || msg.sender == owner(), "UserManager: Not authorized KYC verifier");
+        require(
+            kycVerifiers[msg.sender] || msg.sender == owner(),
+            "UserManager: Not authorized KYC verifier"
+        );
         _;
     }
 
@@ -177,7 +189,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      * @dev Vérifie que l'utilisateur n'est pas verrouillé
      */
     modifier notLocked(address userAddress) {
-        require(users[userAddress].failedLoginAttempts < 5, "UserManager: Account locked");
+        require(
+            users[userAddress].failedLoginAttempts < 5,
+            "UserManager: Account locked"
+        );
         _;
     }
 
@@ -185,10 +200,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     // CONSTRUCTOR
     // ============================================================================
 
-    constructor() {
+    constructor() Ownable(msg.sender) ReentrancyGuard() Pausable() {
         // Initialiser les limites par défaut pour chaque niveau d'utilisateur
         _initializeLevelLimits();
-        
+
         // Le déployeur devient automatiquement un vérificateur KYC
         kycVerifiers[msg.sender] = true;
         emit KYCVerifierAdded(msg.sender, block.timestamp);
@@ -211,15 +226,24 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         string memory _phoneHash,
         string memory _metadata
     ) external whenNotPaused {
-        require(!isRegistered[msg.sender], "UserManager: User already registered");
+        require(
+            !isRegistered[msg.sender],
+            "UserManager: User already registered"
+        );
         require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
-        require(bytes(_country).length == 2, "UserManager: Invalid country code");
+        require(
+            bytes(_country).length == 2,
+            "UserManager: Invalid country code"
+        );
         require(!emailExists[_email], "UserManager: Email already registered");
-        require(!phoneExists[_phoneHash], "UserManager: Phone already registered");
+        require(
+            !phoneExists[_phoneHash],
+            "UserManager: Phone already registered"
+        );
 
         // Incrémenter le compteur d'ID
-        _userIdCounter.increment();
-        uint256 newUserId = _userIdCounter.current();
+        _userIdCounter++;
+        uint256 newUserId = _userIdCounter;
 
         // Créer le nouvel utilisateur
         users[msg.sender] = User({
@@ -242,7 +266,13 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         phoneExists[_phoneHash] = true;
         userAddresses.push(msg.sender);
 
-        emit UserRegistered(msg.sender, newUserId, _email, _country, block.timestamp);
+        emit UserRegistered(
+            msg.sender,
+            newUserId,
+            _email,
+            _country,
+            block.timestamp
+        );
     }
 
     /**
@@ -257,15 +287,21 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         string memory _metadata
     ) external onlyActiveUser {
         User storage user = users[msg.sender];
-        
+
         // Vérifier si le nouvel email est disponible (si différent)
         if (keccak256(bytes(_email)) != keccak256(bytes(user.email))) {
-            require(!emailExists[_email], "UserManager: Email already registered");
+            require(
+                !emailExists[_email],
+                "UserManager: Email already registered"
+            );
             emailExists[user.email] = false; // Libérer l'ancien email
-            emailExists[_email] = true;      // Réserver le nouveau
+            emailExists[_email] = true; // Réserver le nouveau
         }
 
-        require(bytes(_country).length == 2, "UserManager: Invalid country code");
+        require(
+            bytes(_country).length == 2,
+            "UserManager: Invalid country code"
+        );
 
         // Mettre à jour les informations
         user.email = _email;
@@ -281,7 +317,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      */
     function deactivateUser(address _userAddress) external onlyOwner {
         require(isRegistered[_userAddress], "UserManager: User not registered");
-        require(users[_userAddress].isActive, "UserManager: User already deactivated");
+        require(
+            users[_userAddress].isActive,
+            "UserManager: User already deactivated"
+        );
 
         users[_userAddress].isActive = false;
         emit UserDeactivated(_userAddress, block.timestamp);
@@ -293,7 +332,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      */
     function reactivateUser(address _userAddress) external onlyOwner {
         require(isRegistered[_userAddress], "UserManager: User not registered");
-        require(!users[_userAddress].isActive, "UserManager: User already active");
+        require(
+            !users[_userAddress].isActive,
+            "UserManager: User already active"
+        );
 
         users[_userAddress].isActive = true;
         users[_userAddress].failedLoginAttempts = 0; // Reset failed attempts
@@ -314,17 +356,31 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         KYCStatus _newStatus
     ) external onlyKYCVerifier {
         require(isRegistered[_userAddress], "UserManager: User not registered");
-        
+
         KYCStatus oldStatus = users[_userAddress].kycStatus;
         users[_userAddress].kycStatus = _newStatus;
 
         // Mettre à jour le niveau utilisateur selon le statut KYC
-        if (_newStatus == KYCStatus.VERIFIED && users[_userAddress].userLevel == UserLevel.BASIC) {
+        if (
+            _newStatus == KYCStatus.VERIFIED &&
+            users[_userAddress].userLevel == UserLevel.BASIC
+        ) {
             users[_userAddress].userLevel = UserLevel.VERIFIED;
-            emit UserLevelUpdated(_userAddress, UserLevel.BASIC, UserLevel.VERIFIED, block.timestamp);
+            emit UserLevelUpdated(
+                _userAddress,
+                UserLevel.BASIC,
+                UserLevel.VERIFIED,
+                block.timestamp
+            );
         }
 
-        emit KYCStatusUpdated(_userAddress, oldStatus, _newStatus, msg.sender, block.timestamp);
+        emit KYCStatusUpdated(
+            _userAddress,
+            oldStatus,
+            _newStatus,
+            msg.sender,
+            block.timestamp
+        );
     }
 
     /**
@@ -332,7 +388,10 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      * @param _verifier Adresse du nouveau vérificateur
      */
     function addKYCVerifier(address _verifier) external onlyOwner {
-        require(_verifier != address(0), "UserManager: Invalid verifier address");
+        require(
+            _verifier != address(0),
+            "UserManager: Invalid verifier address"
+        );
         require(!kycVerifiers[_verifier], "UserManager: Already a verifier");
 
         kycVerifiers[_verifier] = true;
@@ -365,11 +424,16 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         UserLevel _newLevel
     ) external onlyOwner {
         require(isRegistered[_userAddress], "UserManager: User not registered");
-        
+
         UserLevel oldLevel = users[_userAddress].userLevel;
         users[_userAddress].userLevel = _newLevel;
 
-        emit UserLevelUpdated(_userAddress, oldLevel, _newLevel, block.timestamp);
+        emit UserLevelUpdated(
+            _userAddress,
+            oldLevel,
+            _newLevel,
+            block.timestamp
+        );
     }
 
     /**
@@ -405,13 +469,13 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      */
     function recordLoginAttempt(bool _success) external onlyRegisteredUser {
         User storage user = users[msg.sender];
-        
+
         if (_success) {
             user.lastLoginDate = block.timestamp;
             user.failedLoginAttempts = 0;
         } else {
             user.failedLoginAttempts++;
-            
+
             // Verrouiller le compte après 5 tentatives échouées
             if (user.failedLoginAttempts >= 5) {
                 emit AccountLocked(msg.sender, block.timestamp);
@@ -427,7 +491,7 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      */
     function unlockAccount(address _userAddress) external onlyOwner {
         require(isRegistered[_userAddress], "UserManager: User not registered");
-        
+
         users[_userAddress].failedLoginAttempts = 0;
         emit AccountUnlocked(_userAddress, block.timestamp);
     }
@@ -443,8 +507,11 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      */
     function recordTransfer(address _userAddress, uint256 _amount) external {
         // Cette fonction sera appelée par le contrat Transfer
-        // TODO: Ajouter une vérification que l'appelant est autorisé
-        
+        require(
+            msg.sender == transferContract,
+            "UserManager: Not authorized"
+        );
+
         uint256 today = block.timestamp / 1 days;
         uint256 thisMonth = block.timestamp / 30 days;
 
@@ -453,12 +520,27 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     }
 
     /**
+     * @dev Définir l'adresse du contrat de transfert autorisé
+     * @param _transferContract Adresse du contrat de transfert
+     */
+    function setTransferContract(address _transferContract) external onlyOwner {
+        require(
+            _transferContract != address(0),
+            "UserManager: Invalid contract address"
+        );
+        transferContract = _transferContract;
+    }
+
+    /**
      * @dev Vérifier si un utilisateur peut effectuer un transfert
      * @param _userAddress Adresse de l'utilisateur
      * @param _amount Montant du transfert
      * @return bool Peut effectuer le transfert
      */
-    function canTransfer(address _userAddress, uint256 _amount) external view returns (bool) {
+    function canTransfer(
+        address _userAddress,
+        uint256 _amount
+    ) external view returns (bool) {
         if (!isRegistered[_userAddress] || !users[_userAddress].isActive) {
             return false;
         }
@@ -470,11 +552,17 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         uint256 thisMonth = block.timestamp / 30 days;
 
         // Vérifier les limites quotidiennes et mensuelles
-        if (dailyTransfers[_userAddress][today] + _amount > limits.dailyTransferLimit) {
+        if (
+            dailyTransfers[_userAddress][today] + _amount >
+            limits.dailyTransferLimit
+        ) {
             return false;
         }
 
-        if (monthlyTransfers[_userAddress][thisMonth] + _amount > limits.monthlyTransferLimit) {
+        if (
+            monthlyTransfers[_userAddress][thisMonth] + _amount >
+            limits.monthlyTransferLimit
+        ) {
             return false;
         }
 
@@ -490,7 +578,9 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      * @param _userAddress Adresse de l'utilisateur
      * @return User Informations de l'utilisateur
      */
-    function getUserInfo(address _userAddress) external view returns (User memory) {
+    function getUserInfo(
+        address _userAddress
+    ) external view returns (User memory) {
         require(isRegistered[_userAddress], "UserManager: User not registered");
         return users[_userAddress];
     }
@@ -500,7 +590,9 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      * @param _userAddress Adresse de l'utilisateur
      * @return UserLimits Limites de l'utilisateur
      */
-    function getUserLimits(address _userAddress) external view returns (UserLimits memory) {
+    function getUserLimits(
+        address _userAddress
+    ) external view returns (UserLimits memory) {
         require(isRegistered[_userAddress], "UserManager: User not registered");
         return levelLimits[users[_userAddress].userLevel];
     }
@@ -519,9 +611,15 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
      * @param _limit Limite
      * @return address[] Liste d'adresses
      */
-    function getUsers(uint256 _offset, uint256 _limit) external view returns (address[] memory) {
-        require(_offset < userAddresses.length, "UserManager: Offset out of bounds");
-        
+    function getUsers(
+        uint256 _offset,
+        uint256 _limit
+    ) external view returns (address[] memory) {
+        require(
+            _offset < userAddresses.length,
+            "UserManager: Offset out of bounds"
+        );
+
         uint256 end = _offset + _limit;
         if (end > userAddresses.length) {
             end = userAddresses.length;
@@ -563,33 +661,33 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     function _initializeLevelLimits() private {
         // Niveau BASIC
         levelLimits[UserLevel.BASIC] = UserLimits({
-            dailyTransferLimit: 500 ether,      // 500 EUR/jour
-            monthlyTransferLimit: 2000 ether,   // 2000 EUR/mois
-            maxWallets: 2,                      // 2 wallets max
+            dailyTransferLimit: 500 ether, // 500 EUR/jour
+            monthlyTransferLimit: 2000 ether, // 2000 EUR/mois
+            maxWallets: 2, // 2 wallets max
             canCreateBusinessWallet: false
         });
 
         // Niveau VERIFIED
         levelLimits[UserLevel.VERIFIED] = UserLimits({
-            dailyTransferLimit: 2000 ether,     // 2000 EUR/jour
-            monthlyTransferLimit: 10000 ether,  // 10000 EUR/mois
-            maxWallets: 4,                      // 4 wallets max
+            dailyTransferLimit: 2000 ether, // 2000 EUR/jour
+            monthlyTransferLimit: 10000 ether, // 10000 EUR/mois
+            maxWallets: 4, // 4 wallets max
             canCreateBusinessWallet: false
         });
 
         // Niveau PREMIUM
         levelLimits[UserLevel.PREMIUM] = UserLimits({
-            dailyTransferLimit: 10000 ether,    // 10000 EUR/jour
-            monthlyTransferLimit: 50000 ether,  // 50000 EUR/mois
-            maxWallets: 8,                      // 8 wallets max
+            dailyTransferLimit: 10000 ether, // 10000 EUR/jour
+            monthlyTransferLimit: 50000 ether, // 50000 EUR/mois
+            maxWallets: 8, // 8 wallets max
             canCreateBusinessWallet: true
         });
 
         // Niveau BUSINESS
         levelLimits[UserLevel.BUSINESS] = UserLimits({
-            dailyTransferLimit: 100000 ether,   // 100000 EUR/jour
+            dailyTransferLimit: 100000 ether, // 100000 EUR/jour
             monthlyTransferLimit: 1000000 ether, // 1M EUR/mois
-            maxWallets: 20,                     // 20 wallets max
+            maxWallets: 20, // 20 wallets max
             canCreateBusinessWallet: true
         });
     }
