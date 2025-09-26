@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import compression from 'compression';
 import dotenv from 'dotenv';
+import { setupSwagger } from './config/openapi/swagger';
 
 // Charger les variables d'environnement
 dotenv.config();
@@ -25,10 +26,9 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', message: 'AfriTransfer API is running' });
 });
 
-// Routes API
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/wallets', require('./routes/wallets'));
-app.use('/api/transfers', require('./routes/transfers'));
+
+// Initialiser Swagger
+setupSwagger(app);
 
 // Gestion des erreurs
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
