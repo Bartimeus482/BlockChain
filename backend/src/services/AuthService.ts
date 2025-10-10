@@ -1,32 +1,82 @@
 import { ApiResponse, AuthUser, KycSubmitRequest, LoginRequest, RegisterRequest } from "../types/business";
 import { KYCStatus } from "../types/contrats";
-import { BlockchainService } from "./BlockchainService.ts";
 import { UserManagerService } from "./UserManagerService";
+import { AppDataSource } from "../config/database";
 import crypto from 'crypto';
+import { z } from "zod";
+import { create } from "domain";
+import { transactionBuilder } from "web3/lib/commonjs/eth.exports";
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { BlockchainService } from "./BlockchainService";
+
+const emailSchema = z.string().email();
+const passwordSchema = z.string().min(8).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/);
 
 export class AuthService {
   private sessions: Map<string, any> = new Map();
   private otpCodes: Map<string, { code: string; expiresAt: number }> = new Map();
-
+  private userRepository = AppDataSource.getRepository('User');
+  private readonly JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+  private readonly JWT_EXPIRY = '24h';
   constructor(
     private blockchain: BlockchainService,
-    private userManager: UserManagerService
+    private userManager: UserManagerService,
   ) {}
 
   async register(request: RegisterRequest): Promise<ApiResponse<{ user: AuthUser; token: string }>> {
+    // Validation
+      emailSchema.parse(request.email);
+      passwordSchema.parse(request.password);
+      console.log('Registering user with email:', request.email);
     try {
+      // Vérifier si l'utilisateur existe déjà
+      const existingUser = await this.userRepository.findOne({ where: { email: request.email } });
+      if (existingUser) {
+        return {
+          success: false,
+          error: 'Email déjà utilisé',
+          timestamp: Date.now()
+        };
+      }
+
+      // Hash du mot de passe
+      const passwordHash = await this.hashPassword(request.password);
+      const phoneHash = crypto.createHash('sha256').update(request.phoneNumber).digest('hex');
+      const pn = parsePhoneNumberFromString('+33612345678');
+      const country = pn?.country as string;
+      // Créer l'utilisateur dans la DB
+      const dbUser = await this.userRepository.create({
+        email: request.email,
+        passwordHash,
+        country: request.country,
+        phoneHash,
+        metadata: request.metadata,
+        kycStatus: KYCStatus.NONE,
+        userLevel: 'BASIC',
+        isActive: true,
+        emailVerified: false,
+        phoneVerified: false,
+        twoFactorEnabled: false,
+        twoFactorSecret: undefined,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      await this.userRepository.save(dbUser);
+
+      console.log('User created in DB with ID:', dbUser.id);
       const userAddress = this.generateUserAddress();
       this.blockchain.setSigner(this.generatePrivateKey());
 
-      // Enregistrer dans le contrat
-      const phoneHash = crypto.createHash('sha256').update(request.phoneNumber).digest('hex');
+      // Enregistrer l'utilisateur sur la blockchain
       const contractResult = await this.userManager.registerUser({
         email: request.email,
-        country: request.country,
+        country: country,
         phoneHash,
         metadata: JSON.stringify(request.metadata || {})
       });
+      console.log('User registered on blockchain with contractResult:', contractResult);
 
+      console.log('User registered on blockchain with address:', userAddress);
       if (!contractResult.success) {
         return {
           success: false,
@@ -239,5 +289,18 @@ export class AuthService {
   private generateJWT(user: AuthUser): string {
     // Simulation de JWT - dans un vrai système, utiliser jsonwebtoken
     return Buffer.from(JSON.stringify({ userId: user.id, exp: Date.now() + 24 * 60 * 60 * 1000 })).toString('base64');
+  }
+  private async hashPassword(password: string): Promise<string> {
+    const bcrypt = require('bcryptjs');
+    return await bcrypt.hash(password, 10);
+  }
+
+  private async verifyPassword(password: string, hash: string): Promise<boolean> {
+    const bcrypt = require('bcryptjs');
+    return await bcrypt.compare(password, hash);
+  }
+
+  private hashData(data: string): string {
+    return crypto.createHash('sha256').update(data).digest('hex');
   }
 }

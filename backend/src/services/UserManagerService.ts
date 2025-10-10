@@ -1,5 +1,5 @@
 import { ApiResponse, KYCStatus, RegisterUserRequest, TransactionResult, User, UserLevel, UserLimits } from "../types/contrats";
-import { BlockchainService } from "./BlockchainService.ts";
+import { BlockchainService } from "./BlockchainService";
 
 export class UserManagerService {
   constructor(private blockchain: BlockchainService) {}

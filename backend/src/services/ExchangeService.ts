@@ -1,5 +1,5 @@
 import { ApiResponse, ConvertRequest, SetExchangeRateRequest, TransactionResult } from "../types/contrats";
-import { BlockchainService } from "./BlockchainService.ts";
+import { BlockchainService } from "./BlockchainService";
 
 export class ExchangeService {
   constructor(private blockchain: BlockchainService) {}

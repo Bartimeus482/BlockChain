@@ -1,15 +1,14 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { BlockchainService } from './services/BlockchainService.ts';
-import { authRouter } from './middleware/middleware';
+import { databaseInitializer } from './config/database.init';
+import { blockchainInitializer } from './config/blockchain.init';
 import app from './app';
-
-
+import { authRouter } from './routes/auth.route';
+import { Wallet } from "ethers";
 dotenv.config();
 
 const PORT = process.env.PORT || 3001;
-
 
 // Middleware
 app.use(cors({
@@ -19,7 +18,7 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+//app.use(express.urlencoded({ extended: true }));
 
 // Middleware de logging
 app.use((req, res, next) => {
@@ -41,110 +40,79 @@ app.use((error: any, req: express.Request, res: express.Response, next: express.
   next();
 });
 
-// Initialiser le service blockchain
-let blockchain: BlockchainService;
-
-try {
-  blockchain = new BlockchainService(
-    process.env.NETWORK || 'localhost',
-    process.env.DEFAULT_PRIVATE_KEY
-  );
-  console.log('✅ Service blockchain initialisé');
-} catch (error) {
-  console.error('❌ Échec d\'initialisation du service blockchain:', error);
-  process.exit(1);
-}
-
 // Routes business principales
-app.use('/auth', authRouter);
+app.use('/api/auth', authRouter);
 
-// Route pour tester la connectivité blockchain
-app.get('/blockchain/status', async (req, res) => {
-  try {
-    const isConnected = await blockchain.isConnected();
-    const signerAddress = blockchain.getSignerAddress();
-    
-    res.json({
-      success: true,
-      data: {
-        connected: isConnected,
-        network: process.env.NETWORK || 'localhost',
-        signerAddress: signerAddress || 'Aucun signer configuré',
-        timestamp: Date.now()
-      }
-    });
-  } catch (error: any) {
-    res.status(500).json({
-      success: false,
-      error: error.message,
-      timestamp: Date.now()
-    });
-  }
-});
 
-// Middleware de gestion d'erreurs globales
-app.use((error: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  console.error(`[ERROR] ${req.method} ${req.path}:`, error.stack || error.message);
-  
-  res.status(500).json({
+// Route 404
+app.use((req, res) => {
+  res.status(404).json({
     success: false,
-    error: process.env.NODE_ENV === 'production' 
-      ? 'Erreur interne du serveur' 
-      : error.message,
-    timestamp: Date.now(),
-    ...(process.env.NODE_ENV !== 'production' && { 
-      stack: error.stack 
-    })
+    error: 'Route non trouvée',
+    path: req.path,
+    timestamp: Date.now()
   });
 });
-
-
 
 // Fonction de démarrage du serveur
 const startServer = async () => {
   try {
-    // Vérifier la connexion blockchain au démarrage
-    const isConnected = await blockchain.isConnected();
-    if (!isConnected) {
-      console.warn('⚠️ Attention: Connexion blockchain indisponible au démarrage');
-    } else {
-      console.log('🟢 Connexion blockchain confirmée');
-    }
+    console.log('\n' + '='.repeat(60));
+    console.log('Démarrage de AfriTransfer API v2.0');
+    console.log('='.repeat(60) + '\n');
 
+    // const wallet = Wallet.createRandom();
+    // console.log("Adresse :", wallet.address);
+    // console.log("Clé privée (NE JAMAIS PARTAGER) :", wallet.privateKey);
+    // if (wallet.mnemonic) {
+    //   console.log("Mnemonic :", wallet.mnemonic.phrase);
+    // } else {
+    //   console.log("Mnemonic : non disponible");
+    // }
+
+    // 1. Initialiser la base de données
+    await databaseInitializer.initialize();
+
+    // 2. Initialiser le service blockchain
+    await blockchainInitializer.initialize();
+
+    // 3. Démarrer le serveur HTTP
     const server = app.listen(PORT, () => {
-      console.log(`\n🚀 AfriTransfer API v2.0 démarrée`);
-      console.log(`📍 Port: ${PORT}`);
-      console.log(`🌐 URL locale: http://localhost:${PORT}`);
-      console.log(`📚 Documentation: http://localhost:${PORT}`);
-      console.log(`💚 Santé: http://localhost:${PORT}/health`);
-      console.log(`🔗 Blockchain: ${process.env.NETWORK || 'localhost'}`);
-      
-      if (blockchain.getSignerAddress()) {
-        console.log(`🔑 Signer: ${blockchain.getSignerAddress()}`);
-      } else {
-        console.log(`🔑 Signer: Non configuré (fournissez x-private-key dans les requêtes)`);
-      }
-      
-      console.log('\n✨ L\'API est prête à recevoir des requêtes!');
+      console.log('\n' + '='.repeat(60));
+      console.log('Serveur démarré avec succès');
+      console.log('='.repeat(60));
+      console.log(`Port: ${PORT}`);
+      console.log(`URL locale: http://localhost:${PORT}`);
+      console.log(`Health check: http://localhost:${PORT}/health`);
+      console.log(`API: http://localhost:${PORT}/api`);
+      console.log('\nL\'API est prête à recevoir des requêtes');
+      console.log('='.repeat(60) + '\n');
     });
 
     // Gestion de l'arrêt propre
-    const gracefulShutdown = (signal: string) => {
+    const gracefulShutdown = async (signal: string) => {
       console.log(`\n${signal} reçu, arrêt en cours...`);
       
-      server.close((err) => {
+      server.close(async (err) => {
         if (err) {
           console.error('Erreur lors de l\'arrêt du serveur:', err);
-          process.exit(1);
+        } else {
+          console.log('Serveur HTTP arrêté');
         }
         
-        console.log('✅ Serveur arrêté proprement');
-        process.exit(0);
+        // Fermer les connexions
+        try {
+          await databaseInitializer.close();
+        } catch (error) {
+          console.error('Erreur lors de la fermeture de la DB:', error);
+        }
+        
+        console.log('Arrêt propre terminé');
+        process.exit(err ? 1 : 0);
       });
 
-      // Forcer l'arrêt après 10 secondes
       setTimeout(() => {
-        console.error('⚠️ Arrêt forcé après timeout');
+        console.error('Arrêt forcé après timeout');
         process.exit(1);
       }, 10000);
     };
@@ -154,7 +122,12 @@ const startServer = async () => {
 
     return server;
   } catch (error) {
-    console.error('❌ Erreur lors du démarrage du serveur:', error);
+    console.error('Erreur lors du démarrage du serveur:', error);
+    
+    if (databaseInitializer.isConnected()) {
+      await databaseInitializer.close();
+    }
+    
     process.exit(1);
   }
 };
@@ -162,15 +135,17 @@ const startServer = async () => {
 // Gestion des erreurs non capturées
 process.on('unhandledRejection', (reason, promise) => {
   console.error('Rejet de promesse non géré:', promise, 'Raison:', reason);
-  // Ne pas arrêter le processus, juste logger
 });
 
-process.on('uncaughtException', (error) => {
+process.on('uncaughtException', async (error) => {
   console.error('Exception non capturée:', error);
+  if (databaseInitializer.isConnected()) {
+    await databaseInitializer.close();
+  }
   process.exit(1);
 });
 
-// Démarrer le serveur si ce fichier est exécuté directement
+// Démarrer le serveur
 if (require.main === module) {
   startServer();
 }

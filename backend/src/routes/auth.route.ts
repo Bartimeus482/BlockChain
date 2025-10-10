@@ -2,16 +2,18 @@ import express, { Request, Response } from 'express';
 import { AuthService } from '../services/AuthService';
 import { UserManagerService } from '../services/UserManagerService';
 import { authenticateToken } from '../middleware/middleware';
+import { BlockchainService } from '../services/BlockchainService';
 const router = express.Router();
 
 
-const blockchain = new (require('../services/BlockchainService').BlockchainService)();
+//const blockchain = new (require('../services/BlockchainService').BlockchainService)();
+const blockchain = new BlockchainService();
 const userManager = new UserManagerService(blockchain);
 const authService = new AuthService(blockchain, userManager);
 
 /**
  * @openapi
- * /auth/register:
+ * /api/auth/register:
  *   post:
  *     tags:
  *       - Auth
@@ -36,7 +38,8 @@ const authService = new AuthService(blockchain, userManager);
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post('/auth/register', async (req: Request, res: Response) => {
+router.post('/register', async (req: Request, res: Response) => {
+    console.log('Register request received:', req.body);
     try {
         const result = await authService.register(req.body);
         const status = result.success ? 201 : 400;
@@ -266,3 +269,5 @@ router.post('/kyc/submit', authenticateToken, async (req: any, res: Response) =>
         });
     }
 });
+
+export { router as authRouter };

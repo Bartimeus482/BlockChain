@@ -16,8 +16,10 @@ export const NETWORKS = {
   },
   sepolia: {
     name: 'Sepolia Testnet',
-    rpcUrl: 'https://sepolia.gateway.tenderly.co',
-    chainId: 11155111
+    chainId: 11155111,
+    rpcUrl: process.env.SEPOLIA_RPC_URL || 'https://sepolia.gateway.tenderly.co',
+    blockExplorer: 'https://sepolia.etherscan.io',
+    nativeCurrency: { name: 'Sepolia Ether', symbol: 'SEP', decimals: 18 }
   }
 };
 

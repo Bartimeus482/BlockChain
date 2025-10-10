@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { BlockchainService } from '../services/BlockchainService.ts';
+import { BlockchainService } from '../services/BlockchainService';
 const router = express.Router();
 
 const blockchain = new BlockchainService();

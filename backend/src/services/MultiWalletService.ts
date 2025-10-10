@@ -1,5 +1,5 @@
 import { ApiResponse, CreateWalletRequest, TransactionResult, UpdateWalletRequest, Wallet, WalletStatus, WalletType } from "../types/contrats";
-import { BlockchainService } from "./BlockchainService.ts";
+import { BlockchainService } from "./BlockchainService";
 
 export class MultiWalletService {
   constructor(
