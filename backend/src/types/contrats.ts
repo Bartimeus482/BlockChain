@@ -121,6 +121,7 @@ export interface TransactionResult {
 
 // Request Types
 export interface RegisterUserRequest {
+  address: string;
   email: string;
   country: string;
   phoneHash: string;

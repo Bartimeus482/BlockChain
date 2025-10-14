@@ -49,27 +49,37 @@ export const ABIS = {
     "event Approval(address indexed owner, address indexed spender, uint256 value)"
   ],
 
-  UserManager: [
-    "function registerUser(string email, string country, string phoneHash, string metadata)",
-    "function updateUserInfo(string email, string country, string metadata)",
-    "function deactivateUser(address userAddress)",
-    "function reactivateUser(address userAddress)",
-    "function updateKYCStatus(address userAddress, uint8 newStatus)",
-    "function updateUserLevel(address userAddress, uint8 newLevel)",
-    "function recordLoginAttempt(bool success)",
-    "function unlockAccount(address userAddress)",
-    "function canTransfer(address userAddress, uint256 amount) view returns (bool)",
-    "function recordTransfer(address userAddress, uint256 amount)",
-    "function isRegistered(address user) view returns (bool)",
-    "function users(address user) view returns (tuple(uint256 userId, string email, string country, string phoneHash, uint8 kycStatus, uint8 userLevel, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
-    "function getUserInfo(address userAddress) view returns (tuple(uint256 userId, string email, string country, string phoneHash, uint8 kycStatus, uint8 userLevel, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
-    "function getUserLimits(address userAddress) view returns (tuple(uint256 dailyTransferLimit, uint256 monthlyTransferLimit, uint256 maxWallets, bool canCreateBusinessWallet))",
-    "function getTotalUsers() view returns (uint256)",
-    "event UserRegistered(address indexed userAddress, uint256 indexed userId, string email, string country, uint256 timestamp)",
-    "event UserUpdated(address indexed userAddress, string email, string country, uint256 timestamp)",
-    "event KYCStatusUpdated(address indexed userAddress, uint8 oldStatus, uint8 newStatus, address indexed verifier, uint256 timestamp)",
-    "event UserLevelUpdated(address indexed userAddress, uint8 oldLevel, uint8 newLevel, uint256 timestamp)"
-  ],
+  UserManager: {
+    abi:
+        [
+          "function registerUser(string email, string country, string phoneHash, string metadata)",
+          "function createUserFor(address userAddress,string email, string country, string phoneHash, string metadata)",
+          "function updateUserInfo(string email, string country, string metadata)",
+          "function deactivateUser(address userAddress)",
+          "function reactivateUser(address userAddress)",
+          "function updateKYCStatus(address userAddress, uint8 newStatus)",
+          "function updateUserLevel(address userAddress, uint8 newLevel)",
+          "function recordLoginAttempt(bool success)",
+          "function unlockAccount(address userAddress)",
+          "function canTransfer(address userAddress, uint256 amount) view returns (bool)",
+          "function recordTransfer(address userAddress, uint256 amount)",
+          "function isRegistered(address user) view returns (bool)",
+          "function users(address user) view returns (tuple(uint256 userId, string email, string country, string phoneHash, uint8 kycStatus, uint8 userLevel, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
+          "function getUserInfo(address userAddress) view returns (tuple(uint256 userId, string email, string country, string phoneHash, uint8 kycStatus, uint8 userLevel, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
+          "function getUserLimits(address userAddress) view returns (tuple(uint256 dailyTransferLimit, uint256 monthlyTransferLimit, uint256 maxWallets, bool canCreateBusinessWallet))",
+          "function getTotalUsers() view returns (uint256)",
+          "event UserRegistered(address indexed userAddress, uint256 indexed userId, string email, string country, uint256 timestamp)",
+          "event UserUpdated(address indexed userAddress, string email, string country, uint256 timestamp)",
+          "event KYCStatusUpdated(address indexed userAddress, uint8 oldStatus, uint8 newStatus, address indexed verifier, uint256 timestamp)",
+          "event UserLevelUpdated(address indexed userAddress, uint8 oldLevel, uint8 newLevel, uint256 timestamp)"
+        ],
+    methods:{
+      registerUser:"function registerUser(string email, string country, string phoneHash, string metadata)",
+      updateUserInfo:"function updateUserInfo(string email, string country, string metadata)",
+      createUserFor:"function createUserFor(address userAddress,string email, string country, string phoneHash, string metadata)"
+    }
+  },
+
 
   MultiWallet: [
     "function createWallet(string label, uint8 walletType, string currency, uint256 dailySpentLimit, string metadata) returns (uint256)",

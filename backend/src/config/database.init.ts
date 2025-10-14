@@ -21,6 +21,8 @@ export class DatabaseInitializer {
         return;
       }
 
+      console.log('Configuration');
+      
       await AppDataSource.initialize();
       
       console.log('✅ Base de données connectée');

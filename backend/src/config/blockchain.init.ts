@@ -17,27 +17,16 @@ export class BlockchainInitializer {
 
   async initialize(): Promise<BlockchainService> {
     try {
-      console.log('🔄 Initialisation du service blockchain...');
-
-      if (this.blockchainService) {
-        console.log('⚠️  Service blockchain déjà initialisé');
-        return this.blockchainService;
-      }
+      if (this.blockchainService) return this.blockchainService;
 
       const network = process.env.NETWORK || 'localhost';
-      console.log(`   Utilisation du réseau: ${network}`);
       const privateKey = process.env.DEFAULT_PRIVATE_KEY;
-      console.log(`   Utilisation de la clé privée: ${privateKey ? 'Oui' : 'Non (mode read-only)'}`);
 
       // Validation de la configuration
       this.validateConfig(network, privateKey);
 
       // Créer le service blockchain
       this.blockchainService = new BlockchainService(network, privateKey);
-
-      console.log('✅ Service blockchain initialisé');
-      console.log(`   Network: ${network}`);
-      
       if (this.blockchainService.getSignerAddress()) {
         console.log(`   Signer: ${this.blockchainService.getSignerAddress()}`);
       } else {

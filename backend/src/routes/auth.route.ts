@@ -55,7 +55,7 @@ router.post('/register', async (req: Request, res: Response) => {
 
 /**
  * @openapi
- * /auth/login:
+ * /api/auth/login:
  *   post:
  *     tags:
  *       - Auth
@@ -76,8 +76,9 @@ router.post('/register', async (req: Request, res: Response) => {
  *       '401':
  *         description: Identifiants invalides
  */
-router.post('/auth/login', async (req: Request, res: Response) => {
+router.post('/login', async (req: Request, res: Response) => {
     try {
+        console.log('Login request received:', req.body);
         const result = await authService.login(req.body);
         const status = result.success ? 200 : 401;
         res.status(status).json(result);
@@ -90,114 +91,6 @@ router.post('/auth/login', async (req: Request, res: Response) => {
     }
 });
 
-/**
- * @openapi
- * /auth/siwe/verify:
- *   post:
- *     tags:
- *       - Auth
- *     summary: Vérification SIWE (Sign-In With Ethereum)
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/SiweVerifyRequest'
- *     responses:
- *       '200':
- *         description: SIWE vérifié
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/AuthResponse'
- *       '401':
- *         description: Signature invalide
- */
-router.post('/auth/siwe/verify', async (req: Request, res: Response) => {
-    try {
-        const result = await authService.siweVerify(req.body);
-        const status = result.success ? 200 : 401;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
-
-/**
- * @openapi
- * /auth/otp:
- *   post:
- *     tags:
- *       - Auth
- *     summary: Demander un OTP
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/OtpRequest'
- *     responses:
- *       '200':
- *         description: OTP envoyé
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/OtpResponse'
- */
-router.post('/auth/otp', async (req: Request, res: Response) => {
-    try {
-        const { phoneNumber } = req.body;
-        const result = await authService.sendOtp(phoneNumber);
-        const status = result.success ? 200 : 400;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
-
-/**
- * @openapi
- * /auth/otp/verify:
- *   post:
- *     tags:
- *       - Auth
- *     summary: Vérifier l'OTP
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/OtpVerifyRequest'
- *     responses:
- *       '200':
- *         description: OTP valide
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/AuthResponse'
- */
-router.post('/auth/otp/verify', async (req: Request, res: Response) => {
-    try {
-        const { token, code } = req.body;
-        const result = await authService.verifyOtp(token, code);
-        const status = result.success ? 200 : 400;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
 
 /**
  * @openapi

@@ -1,13 +1,13 @@
 import { ApiResponse, AuthUser, KycSubmitRequest, LoginRequest, RegisterRequest } from "../types/business";
-import { KYCStatus } from "../types/contrats";
+import {KYCStatus, TransactionResult} from "../types/contrats";
 import { UserManagerService } from "./UserManagerService";
 import { AppDataSource } from "../config/database";
 import crypto from 'crypto';
 import { z } from "zod";
-import { create } from "domain";
-import { transactionBuilder } from "web3/lib/commonjs/eth.exports";
+import { Wallet, Contract } from "ethers";
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { BlockchainService } from "./BlockchainService";
+import {ethers} from "ethers";
 
 const emailSchema = z.string().email();
 const passwordSchema = z.string().min(8).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/);
@@ -16,14 +16,22 @@ export class AuthService {
   private sessions: Map<string, any> = new Map();
   private otpCodes: Map<string, { code: string; expiresAt: number }> = new Map();
   private userRepository = AppDataSource.getRepository('User');
-  private readonly JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
-  private readonly JWT_EXPIRY = '24h';
+
+  private provider: ethers.Provider;
+  private signer: ethers.Wallet;
   constructor(
     private blockchain: BlockchainService,
     private userManager: UserManagerService,
-  ) {}
+  ) {
+    this.provider = new ethers.JsonRpcProvider(process.env.SEPOLIA_RPC_URL)
+    this.signer = new ethers.Wallet(
+        process.env.DEFAULT_PRIVATE_KEY!,
+        this.provider
+    );
+  }
 
   async register(request: RegisterRequest): Promise<ApiResponse<{ user: AuthUser; token: string }>> {
+
     // Validation
       emailSchema.parse(request.email);
       passwordSchema.parse(request.password);
@@ -44,8 +52,50 @@ export class AuthService {
       const phoneHash = crypto.createHash('sha256').update(request.phoneNumber).digest('hex');
       const pn = parsePhoneNumberFromString('+33612345678');
       const country = pn?.country as string;
+      if (country.length !== 2) {
+        return { success: false, error: 'Code pays invalide', timestamp: Date.now() };
+      }
+
+      // 3) Générer une nouvelle paire wallet pour l'utilisateur (option custodial)
+      const newWallet = Wallet.createRandom();
+      const userAddress = newWallet.address;
+      const userPrivateKey = newWallet.privateKey;
+
+      if (!this.signer) {
+        throw new Error('Server signer not initialized');
+      }
+
+      // Vérifier on-chain si l'adresse n'est pas déjà enregistrée (prudence)
+      const alreadyRegistered = await this.blockchain.userManager.isRegistered(userAddress);
+      if (alreadyRegistered) {
+        return { success: false, error: 'Address already registered on-chain', timestamp: Date.now() };
+      }
+
+      // Préparer metadata
+      const metadataString = JSON.stringify(request.metadata || {})
+
+      const payload = {
+        address:userAddress,
+        email: request.email,
+        country,
+        phoneHash,
+        metadata:metadataString
+      }
+      // Enregistrer l'utilisateur sur la blockchain
+      try{
+        const contractResult = await this.userManager.registerUser(payload);
+
+        console.log('User registered on blockchain with contractResult:', contractResult);
+        if (!contractResult.success) {
+          return {success: false, error: contractResult.error, timestamp: Date.now()};
+        }
+      }catch(e)
+      {
+        throw new Error("Unable to register user with email address");
+      }
+
       // Créer l'utilisateur dans la DB
-      const dbUser = await this.userRepository.create({
+      const dbUser = this.userRepository.create({
         email: request.email,
         passwordHash,
         country: request.country,
@@ -58,32 +108,15 @@ export class AuthService {
         phoneVerified: false,
         twoFactorEnabled: false,
         twoFactorSecret: undefined,
+        walletAddress: userAddress,
         createdAt: new Date(),
         updatedAt: new Date()
       });
       await this.userRepository.save(dbUser);
 
       console.log('User created in DB with ID:', dbUser.id);
-      const userAddress = this.generateUserAddress();
-      this.blockchain.setSigner(this.generatePrivateKey());
-
-      // Enregistrer l'utilisateur sur la blockchain
-      const contractResult = await this.userManager.registerUser({
-        email: request.email,
-        country: country,
-        phoneHash,
-        metadata: JSON.stringify(request.metadata || {})
-      });
-      console.log('User registered on blockchain with contractResult:', contractResult);
-
-      console.log('User registered on blockchain with address:', userAddress);
-      if (!contractResult.success) {
-        return {
-          success: false,
-          error: contractResult.error,
-          timestamp: Date.now()
-        };
-      }
+      //const userAddress = this.generateUserAddress();
+      //this.blockchain.setSigner(this.generatePrivateKey());
 
       const user: AuthUser = {
         id: userAddress,
@@ -99,29 +132,34 @@ export class AuthService {
       const token = this.generateJWT(user);
       this.sessions.set(token, user);
 
-      return {
-        success: true,
-        data: { user, token },
-        timestamp: Date.now()
-      };
+      return {success: true, data: { user, token }, timestamp: Date.now()};
     } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+      return {success: false, error: error.message, timestamp: Date.now()};
     }
   }
 
   async login(request: LoginRequest): Promise<ApiResponse<{ user: AuthUser; token: string }>> {
     try {
-      // Simulation de login - dans un vrai système, vérifier les credentials
-      const userAddress = this.generateUserAddress();
-      
+      // Validation
+      emailSchema.parse(request.email);
+      passwordSchema.parse(request.password);
+
+      //const userAddress = this.generateUserAddress();
+      //récupréer en base de données
+      const userInDatabase = await this.userRepository.findOne({ where: { email: request.email } });
+      if (!userInDatabase) {
+        throw new Error('User does not exist');
+      }
+
+      // vérifier dans la blockchaine
+      const existeInBlockchain =  await this.userManager.isRegistered(userInDatabase.address);
+      if(!existeInBlockchain) {
+        throw new Error('User does not exist');
+      }
       const user: AuthUser = {
-        id: userAddress,
+        id: userInDatabase.id,
         email: request.email,
-        address: userAddress,
+        address: userInDatabase.address,
         country: 'FR',
         kycStatus: 'NONE',
         userLevel: 'BASIC',
@@ -132,17 +170,9 @@ export class AuthService {
       const token = this.generateJWT(user);
       this.sessions.set(token, user);
 
-      return {
-        success: true,
-        data: { user, token },
-        timestamp: Date.now()
-      };
+      return {success: true, data: { user, token }, timestamp: Date.now()};
     } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+      return {success: false, error: error.message, timestamp: Date.now()};
     }
   }
 
@@ -167,17 +197,9 @@ export class AuthService {
       const token = this.generateJWT(user);
       this.sessions.set(token, user);
 
-      return {
-        success: true,
-        data: { user, token },
-        timestamp: Date.now()
-      };
+      return {success: true, data: { user, token }, timestamp: Date.now()};
     } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+      return {success: false, error: error.message, timestamp: Date.now()};
     }
   }
 
@@ -193,66 +215,37 @@ export class AuthService {
     // Dans un vrai système, envoyer le SMS
     console.log(`OTP pour ${phoneNumber}: ${code}`);
 
-    return {
-      success: true,
-      data: { token },
-      message: 'OTP envoyé',
-      timestamp: Date.now()
-    };
+    return {success: true, data: { token }, message: 'OTP envoyé', timestamp: Date.now()};
   }
 
   async verifyOtp(token: string, code: string): Promise<ApiResponse<boolean>> {
     const otpData = this.otpCodes.get(token);
     
     if (!otpData) {
-      return {
-        success: false,
-        error: 'Token OTP invalide',
-        timestamp: Date.now()
-      };
+      return {success: false, error: 'Token OTP invalide', timestamp: Date.now()};
     }
 
     if (Date.now() > otpData.expiresAt) {
       this.otpCodes.delete(token);
-      return {
-        success: false,
-        error: 'OTP expiré',
-        timestamp: Date.now()
-      };
+      return {success: false, error: 'OTP expiré', timestamp: Date.now()};
     }
 
     if (otpData.code !== code) {
-      return {
-        success: false,
-        error: 'Code OTP incorrect',
-        timestamp: Date.now()
-      };
+      return {success: false, error: 'Code OTP incorrect', timestamp: Date.now()};
     }
 
     this.otpCodes.delete(token);
-    return {
-      success: true,
-      data: true,
-      timestamp: Date.now()
-    };
+    return {success: true, data: true, timestamp: Date.now()};
   }
 
   async getMe(token: string): Promise<ApiResponse<AuthUser>> {
     const user = this.sessions.get(token);
     
     if (!user) {
-      return {
-        success: false,
-        error: 'Session invalide',
-        timestamp: Date.now()
-      };
+      return {success: false, error: 'Session invalide', timestamp: Date.now()};
     }
 
-    return {
-      success: true,
-      data: user,
-      timestamp: Date.now()
-    };
+    return {success: true, data: user, timestamp: Date.now()};
   }
 
   async submitKyc(userId: string, request: KycSubmitRequest): Promise<ApiResponse<boolean>> {
@@ -263,18 +256,9 @@ export class AuthService {
       // Dans un vrai système, traiter les documents KYC
       console.log(`KYC soumis pour ${userId}:`, request.personalInfo);
 
-      return {
-        success: true,
-        data: true,
-        message: 'Documents KYC soumis pour vérification',
-        timestamp: Date.now()
-      };
+      return {success: true, data: true, message: 'Documents KYC soumis pour vérification', timestamp: Date.now()};
     } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+      return {success: false, error: error.message, timestamp: Date.now()};
     }
   }
 

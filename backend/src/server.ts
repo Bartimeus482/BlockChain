@@ -2,10 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { databaseInitializer } from './config/database.init';
-import { blockchainInitializer } from './config/blockchain.init';
+//import { blockchainInitializer } from './config/blockchain.init';
 import app from './app';
 import { authRouter } from './routes/auth.route';
 import { Wallet } from "ethers";
+import {userRouter} from "./routes/user.route";
 dotenv.config();
 
 const PORT = process.env.PORT || 3001;
@@ -20,74 +21,22 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 //app.use(express.urlencoded({ extended: true }));
 
-// Middleware de logging
-app.use((req, res, next) => {
-  const timestamp = new Date().toISOString();
-  const ip = req.ip || req.connection.remoteAddress;
-  console.log(`[${timestamp}] ${req.method} ${req.path} - IP: ${ip}`);
-  next();
-});
-
-// Middleware de gestion des erreurs de parsing JSON
-app.use((error: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (error instanceof SyntaxError && 'body' in error) {
-    return res.status(400).json({
-      success: false,
-      error: 'JSON invalide dans le body de la requête',
-      timestamp: Date.now()
-    });
-  }
-  next();
-});
 
 // Routes business principales
 app.use('/api/auth', authRouter);
-
-
-// Route 404
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    error: 'Route non trouvée',
-    path: req.path,
-    timestamp: Date.now()
-  });
-});
+app.use('/api/users', userRouter)
 
 // Fonction de démarrage du serveur
 const startServer = async () => {
   try {
-    console.log('\n' + '='.repeat(60));
-    console.log('Démarrage de AfriTransfer API v2.0');
-    console.log('='.repeat(60) + '\n');
-
-    // const wallet = Wallet.createRandom();
-    // console.log("Adresse :", wallet.address);
-    // console.log("Clé privée (NE JAMAIS PARTAGER) :", wallet.privateKey);
-    // if (wallet.mnemonic) {
-    //   console.log("Mnemonic :", wallet.mnemonic.phrase);
-    // } else {
-    //   console.log("Mnemonic : non disponible");
-    // }
-
     // 1. Initialiser la base de données
     await databaseInitializer.initialize();
 
     // 2. Initialiser le service blockchain
-    await blockchainInitializer.initialize();
+    //await blockchainInitializer.initialize();
 
     // 3. Démarrer le serveur HTTP
-    const server = app.listen(PORT, () => {
-      console.log('\n' + '='.repeat(60));
-      console.log('Serveur démarré avec succès');
-      console.log('='.repeat(60));
-      console.log(`Port: ${PORT}`);
-      console.log(`URL locale: http://localhost:${PORT}`);
-      console.log(`Health check: http://localhost:${PORT}/health`);
-      console.log(`API: http://localhost:${PORT}/api`);
-      console.log('\nL\'API est prête à recevoir des requêtes');
-      console.log('='.repeat(60) + '\n');
-    });
+    const server = app.listen(PORT, () => {});
 
     // Gestion de l'arrêt propre
     const gracefulShutdown = async (signal: string) => {

@@ -98,6 +98,9 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     // Adresse du contrat de transfert autorisé à enregistrer les transferts
     address public transferContract;
 
+    // adresses autorisées à créer des users pour d'autres
+    mapping(address => bool) public accountCreators;
+
     // ============================================================================
     // EVENTS
     // ============================================================================
@@ -120,6 +123,9 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
 
     event UserDeactivated(address indexed userAddress, uint256 timestamp);
     event UserReactivated(address indexed userAddress, uint256 timestamp);
+
+    event AccountCreatorAdded(address indexed creator, uint256 timestamp);
+    event AccountCreatorRemoved(address indexed creator, uint256 timestamp);
 
     // Événements KYC
     event KYCStatusUpdated(
@@ -196,6 +202,17 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         _;
     }
 
+    /**
+     * seul le compte admin pour créer les comptes
+     */
+    modifier onlyAccountCreator() {
+        require(
+            accountCreators[msg.sender] || msg.sender == owner(),
+            "UserManager: Not authorized account creator"
+        );
+        _;
+    }
+
     // ============================================================================
     // CONSTRUCTOR
     // ============================================================================
@@ -214,39 +231,44 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
     // ============================================================================
 
     /**
-     * @dev Enregistrer un nouvel utilisateur
-     * @param _email Hash de l'email de l'utilisateur
-     * @param _country Code pays de l'utilisateur
-     * @param _phoneHash Hash du numéro de téléphone
-     * @param _metadata Métadonnées supplémentaires (JSON)
+     * @dev Permet à l'owner d'ajouter/retirer des account creators (relayers/admins)
      */
-    function registerUser(
+    function setAccountCreator(address _creator, bool _enabled) external onlyOwner {
+        require(_creator != address(0), "UserManager: Invalid creator");
+        accountCreators[_creator] = _enabled;
+        if (_enabled) {
+            emit AccountCreatorAdded(_creator, block.timestamp);
+        } else {
+            emit AccountCreatorRemoved(_creator, block.timestamp);
+        }
+    }
+
+    function isAccountCreator(address _addr) external view returns (bool) {
+        return accountCreators[_addr] || _addr == owner();
+    }
+
+    /**
+ * @dev Internal user creation helper used by registerUser and createUserFor
+ */
+    function _createUser(
+        address _userAddress,
         string memory _email,
         string memory _country,
         string memory _phoneHash,
         string memory _metadata
-    ) external whenNotPaused {
-        require(
-            !isRegistered[msg.sender],
-            "UserManager: User already registered"
-        );
+    ) internal {
+        require(_userAddress != address(0), "UserManager: Invalid user address");
+        require(!isRegistered[_userAddress], "UserManager: User already registered");
         require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
-        require(
-            bytes(_country).length == 2,
-            "UserManager: Invalid country code"
-        );
+        require(bytes(_country).length == 2, "UserManager: Invalid country code");
         require(!emailExists[_email], "UserManager: Email already registered");
-        require(
-            !phoneExists[_phoneHash],
-            "UserManager: Phone already registered"
-        );
+        require(!phoneExists[_phoneHash], "UserManager: Phone already registered");
 
         // Incrémenter le compteur d'ID
         _userIdCounter++;
         uint256 newUserId = _userIdCounter;
 
-        // Créer le nouvel utilisateur
-        users[msg.sender] = User({
+        users[_userAddress] = User({
             userId: newUserId,
             email: _email,
             country: _country,
@@ -261,18 +283,87 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         });
 
         // Marquer comme enregistré
-        isRegistered[msg.sender] = true;
+        isRegistered[_userAddress] = true;
         emailExists[_email] = true;
         phoneExists[_phoneHash] = true;
-        userAddresses.push(msg.sender);
+        userAddresses.push(_userAddress);
 
-        emit UserRegistered(
-            msg.sender,
-            newUserId,
-            _email,
-            _country,
-            block.timestamp
-        );
+        emit UserRegistered(_userAddress, newUserId, _email, _country, block.timestamp);
+    }
+
+    /**
+     * @dev Enregistrer un nouvel utilisateur
+     * @param _email Hash de l'email de l'utilisateur
+     * @param _country Code pays de l'utilisateur
+     * @param _phoneHash Hash du numéro de téléphone
+     * @param _metadata Métadonnées supplémentaires (JSON)
+     */
+    function registerUser(
+        string memory _email,
+        string memory _country,
+        string memory _phoneHash,
+        string memory _metadata
+    ) external whenNotPaused {
+        _createUser(msg.sender, _email, _country, _phoneHash, _metadata);
+//        require(msg.sender != address(0), "UserManager: Invalid user address");
+//        require(!isRegistered[msg.sender], "UserManager: User already registered");
+//        require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
+//        require(bytes(_country).length == 2, "UserManager: Invalid country code");
+//        require(!emailExists[_email], "UserManager: Email already registered");
+//        require(!phoneExists[_phoneHash], "UserManager: Phone already registered");
+
+        // Incrémenter le compteur d'ID
+//        _userIdCounter++;
+//        uint256 newUserId = _userIdCounter;
+//
+//        // Créer le nouvel utilisateur
+//        users[_userAddress] = User({
+//            userId: newUserId,
+//            email: _email,
+//            country: _country,
+//            phoneHash: _phoneHash,
+//            kycStatus: KYCStatus.NONE,
+//            userLevel: UserLevel.BASIC,
+//            isActive: true,
+//            registrationDate: block.timestamp,
+//            lastLoginDate: block.timestamp,
+//            failedLoginAttempts: 0,
+//            metadata: _metadata
+//        });
+//
+//        // Marquer comme enregistré
+//        isRegistered[_userAddress] = true;
+//        emailExists[_email] = true;
+//        phoneExists[_phoneHash] = true;
+//        userAddresses.push(_userAddress);
+//
+//        emit UserRegistered(
+//            _userAddress,
+//            newUserId,
+//            _email,
+//            _country,
+//            block.timestamp
+//        );
+    }
+
+    /**
+     * @dev Permet aux account creators (owner ou adresses autorisées) de créer un utilisateur pour une adresse donnée.
+     *      Utile pour un serveur centralisé ou un relayer qui crée des comptes pour les utilisateurs.
+     * @param _userAddress adresse de l'utilisateur à créer
+     * @param _email hash/email (selon ton usage)
+     * @param _country code pays (2 caractères)
+     * @param _phoneHash hash du téléphone
+     * @param _metadata métadonnées JSON
+     */
+    function createUserFor(
+        address _userAddress,
+        string memory _email,
+        string memory _country,
+        string memory _phoneHash,
+        string memory _metadata
+    ) external onlyAccountCreator whenNotPaused {
+        // Appel de la logique commune
+        _createUser(_userAddress, _email, _country, _phoneHash, _metadata);
     }
 
     /**
@@ -294,8 +385,8 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
                 !emailExists[_email],
                 "UserManager: Email already registered"
             );
-            emailExists[user.email] = false; // Libérer l'ancien email
-            emailExists[_email] = true; // Réserver le nouveau
+            emailExists[user.email] = false;
+            emailExists[_email] = true;
         }
 
         require(
