@@ -1,270 +1,257 @@
-import {ApiResponse, KYCStatus, RegisterUserRequest, TransactionResult, UserLevel, UserLimits} from "../types/contrats";
+import {CreateUserForDto, CustomLimitsDto, RegisterUserDto, SetLimitsDto, UpdateUserDto,} from "../types/contrats";
 import {BlockchainService} from "./BlockchainService";
-import {User} from "../entities/User.entity"
-import {ABIS} from "../config/contracts";
-import {Contract} from "ethers";
-import {AppDataSource} from "../config/database";
-import bcrypt from "bcryptjs";
-import crypto from "crypto";
+import {ethers} from "ethers";
+import {ABIS, CONFIG, getAccountCreatorWallet, getAdminWallet, getProvider} from "../config/contracts";
 
 export class UserManagerService {
-    private userRepository = AppDataSource.getRepository('User');
+    private contract: ethers.Contract;
+    private adminContract: ethers.Contract;
+    private accountCreatorContract: ethers.Contract;
 
-    constructor(private blockchain: BlockchainService) {
+    constructor() {
+        const provider = getProvider();
+        const adminWallet = getAdminWallet();
+        const accountCreatorWallet = getAccountCreatorWallet();
+
+        this.contract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            provider
+        );
+
+        this.adminContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            adminWallet
+        );
+        this.accountCreatorContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            accountCreatorWallet
+        );
     }
 
-    async registerUser(request: RegisterUserRequest): Promise<ApiResponse<TransactionResult>> {
-        try {
-            const result = await this.blockchain.executeTransaction(
-                this.blockchain.userManager,
-                "createUserFor",
-                [request.address, request.email, request.country, request.phoneHash, request.metadata || '{}']
-            );
+    async getUserInfo(userAddress: string) {
+        const user = await this.contract.getUserInfo(userAddress);
+        return {
+            userId: user.userId,
+            email: user.email,
+            country: user.country,
+            phoneHash: user.phoneHash,
+            isActive: user.isActive,
+            registrationDate: user.registrationDate,
+            lastLoginDate: user.lastLoginDate,
+            failedLoginAttempts: user.failedLoginAttempts,
+            metadata: user.metadata
+        };
+    }
 
-            return {success: true, data: result, timestamp: Date.now()};
+    async isRegistered(userAddress: string): Promise<boolean> {
+        return await this.contract.isRegistered(userAddress);
+    }
+
+    async getUserLimits(userAddress: string) {
+        const limits = await this.contract.getUserLimits(userAddress);
+        return {
+            dailyLimit: limits.dailyLimit,
+            monthlyLimit: limits.monthlyLimit
+        };
+    }
+
+    async getTotalUsers(): Promise<bigint> {
+        try {
+            return await this.contract.getTotalUsers();
         } catch (error: any) {
-            return {success: false, error: error.message, timestamp: Date.now()};
-        }
-    }
+            console.error('Error in getTotalUsers:', error);
 
-    async fetchAllUsers() {
-        try {
-            const users = await this.userRepository.find();
-            return {success: true, data: users};
-        } catch (error) {
-            return {success: false, error: error};
-        }
-    }
-
-    async fetchById(id: string) {
-        try {
-            const user = await this.userRepository.findOne({where: {id}})
-            if (!user) {
-                return {success: false, error: "User not found"};
+            if (error.code === 'BAD_DATA' || error.message.includes('could not decode')) {
+                console.warn('Contract returned empty data for getTotalUsers, returning 0');
+                return 0n;
             }
-            return {success: true, data: user};
-        } catch (error) {
-            return {success: false, error: error};
+
+            throw new Error(`Failed to get total users: ${error.message}`);
         }
     }
 
-    // async getUserInfo(userAddress: string): Promise<ApiResponse<User>> {
+    async getUsers(offset: number = 0, limit: number = 100): Promise<string[]> {
+        return await this.contract.getUsers(offset, limit);
+    }
+
+    async canTransfer(userAddress: string, amount: string): Promise<boolean> {
+        const amountWei = ethers.parseEther(amount);
+        return await this.contract.canTransfer(userAddress, amountWei);
+    }
+
+    async getUserDailyLimit(userAddress: string): Promise<bigint> {
+        return await this.contract.getUserDailyLimit(userAddress);
+    }
+
+    async getUserMonthlyLimit(userAddress: string): Promise<bigint> {
+        return await this.contract.getUserMonthlyLimit(userAddress);
+    }
+
+    async isAccountCreator(address: string): Promise<boolean> {
+        return await this.contract.isAccountCreator(address);
+    }
+
+    // ========== WRITE FUNCTIONS (USER) ==========
+    // async registerUser(request: RegisterUserRequest): Promise<ApiResponse<TransactionResult>> {
     //     try {
-    //         const userInfo = await this.blockchain.callView(
+    //         const result = await this.blockchain.executeTransaction(
     //             this.blockchain.userManager,
-    //             'getUserInfo',
-    //             [userAddress]
+    //             "createUserFor",
+    //             [request.address, request.email, request.country, request.phoneHash, request.metadata || '{}']
     //         );
     //
-    //         const user: User = {
-    //             userId: userInfo.userId,
-    //             email: userInfo.email,
-    //             country: userInfo.country,
-    //             phoneHash: userInfo.phoneHash,
-    //             kycStatus: userInfo.kycStatus as KYCStatus,
-    //             userLevel: userInfo.userLevel as UserLevel,
-    //             isActive: userInfo.isActive,
-    //             registrationDate: userInfo.registrationDate,
-    //             lastLoginDate: userInfo.lastLoginDate,
-    //             failedLoginAttempts: userInfo.failedLoginAttempts,
-    //             metadata: userInfo.metadata
-    //         };
-    //
-    //         return {
-    //             success: true,
-    //             data: user,
-    //             timestamp: Date.now()
-    //         };
+    //         return {success: true, data: result, timestamp: Date.now()};
     //     } catch (error: any) {
-    //         return {
-    //             success: false,
-    //             error: error.message,
-    //             timestamp: Date.now()
-    //         };
+    //         return {success: false, error: error.message, timestamp: Date.now()};
     //     }
     // }
 
-    async getUserLimits(userAddress: string): Promise<ApiResponse<UserLimits>> {
-        try {
-            const limits = await this.blockchain.callView(
-                this.blockchain.userManager,
-                'getUserLimits',
-                [userAddress]
-            );
+    async registerUser(userWallet: ethers.Wallet, data: RegisterUserDto): Promise<ethers.ContractTransactionResponse> {
+        const userContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            userWallet
+        );
 
-            return {
-                success: true,
-                data: limits,
-                timestamp: Date.now()
-            };
-        } catch (error: any) {
-            return {
-                success: false,
-                error: error.message,
-                timestamp: Date.now()
-            };
-        }
+        const tx = await userContract.registerUser(
+            data.email,
+            data.country,
+            data.phoneHash,
+            data.metadata || ''
+        );
+
+        return tx;
     }
 
-    async isRegistered(userAddress: string): Promise<ApiResponse<boolean>> {
-        try {
-            const isRegistered = await this.blockchain.callView(
-                this.blockchain.userManager,
-                'isRegistered',
-                [userAddress]
-            );
+    async updateUserInfo(userWallet: ethers.Wallet, data: UpdateUserDto): Promise<ethers.ContractTransactionResponse> {
+        const userContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            userWallet
+        );
 
-            return {
-                success: true,
-                data: isRegistered,
-                timestamp: Date.now()
-            };
-        } catch (error: any) {
-            return {
-                success: false,
-                error: error.message,
-                timestamp: Date.now()
-            };
-        }
+        const tx = await userContract.updateUserInfo(
+            data.email,
+            data.country,
+            data.metadata || ''
+        );
+
+        return tx;
     }
 
-    async updateKYCStatus(userAddress: string, kycStatus: KYCStatus): Promise<ApiResponse<TransactionResult>> {
-        try {
-            const result = await this.blockchain.executeTransaction(
-                this.blockchain.userManager,
-                'updateKYCStatus',
-                [userAddress, kycStatus]
-            );
+    async recordLoginAttempt(userWallet: ethers.Wallet, success: boolean): Promise<ethers.ContractTransactionResponse> {
+        const userContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            userWallet
+        );
 
-            return {
-                success: true,
-                data: result,
-                timestamp: Date.now()
-            };
-        } catch (error: any) {
-            return {
-                success: false,
-                error: error.message,
-                timestamp: Date.now()
-            };
-        }
+        const tx = await userContract.recordLoginAttempt(success);
+        return tx;
     }
 
-    async updateUserLevel(userAddress: string, userLevel: UserLevel): Promise<ApiResponse<TransactionResult>> {
-        try {
-            const result = await this.blockchain.executeTransaction(
-                this.blockchain.userManager,
-                'updateUserLevel',
-                [userAddress, userLevel]
-            );
+    async createUserFor(data: CreateUserForDto): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.accountCreatorContract.createUserFor(
+            data.userAddress,
+            data.email,
+            data.country,
+            data.phoneHash,
+            data.metadata || ''
+        );
 
-            return {
-                success: true,
-                data: result,
-                timestamp: Date.now()
-            };
-        } catch (error: any) {
-            return {
-                success: false,
-                error: error.message,
-                timestamp: Date.now()
-            };
-        }
+        return tx;
     }
 
-    async updateUser(id: string, userRequest: Partial<User>) {
-        const queryRunner = AppDataSource.createQueryRunner();
+    // ========== WRITE FUNCTIONS (ADMIN) ==========
 
-        // Établir la connexion et démarrer la transaction
-        await queryRunner.connect();
-        await queryRunner.startTransaction();
-        try {
-
-            const user = await this.userRepository.findOne({where: {id}})
-            if (!user) {
-                await queryRunner.rollbackTransaction();
-                return {success: false, error: "User not found"};
-            }
-
-            if(userRequest.passwordHash){
-                userRequest.passwordHash =await this.hashPassword(userRequest.passwordHash)
-            }
-
-            const oldData = {...user};
-            //update in data base
-            Object.assign(user, userRequest);
-            const updatedUser = await queryRunner.manager.save(User, user);
-
-            // update in blochaine
-            try {
-                const blockchainResult = await this.blockchain.executeTransaction(
-                    this.blockchain.userManager,
-                    'updateUserInfo',
-                    [
-                        userRequest.email || user.email,
-                        userRequest.country || user.country,
-                        userRequest.phoneHash || user.phoneHash,
-                        userRequest.metadata || user.metadata || '{}'
-                    ]
-                );
-
-                console.log('✅ User updated on blockchain:', blockchainResult.hash);
-
-                // 4. Si tout est OK, commit la transaction
-                await queryRunner.commitTransaction();
-
-                return {
-                    success: true,
-                    data: {user: updatedUser, blockchain: blockchainResult},
-                    timestamp: Date.now()
-                };
-
-            } catch (blockchainError: any) {
-                console.error('Blockchain update failed, rolling back database changes');
-                await queryRunner.rollbackTransaction();
-
-                return {
-                    success: false,
-                    error: `Blockchain update failed: ${blockchainError.message}`,
-                    timestamp: Date.now()
-                };
-            }
-        } catch (error) {
-            if (queryRunner.isTransactionActive) {
-                await queryRunner.rollbackTransaction();
-            }
-
-            return {
-                success: false,
-                error: error || 'Unknown error occurred',
-                timestamp: Date.now()
-            };
-        }finally {
-            await queryRunner.release();
-        }
+    async deactivateUser(
+        userAddress: string
+    ): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.deactivateUser(userAddress);
+        return tx;
     }
 
-    async canTransfer(userAddress: string, amount: string): Promise<ApiResponse<boolean>> {
-        try {
-            const canTransfer = await this.blockchain.callView(
-                this.blockchain.userManager,
-                'canTransfer',
-                [userAddress, this.blockchain.parseEther(amount)]
-            );
-
-            return {
-                success: true,
-                data: canTransfer,
-                timestamp: Date.now()
-            };
-        } catch (error: any) {
-            return {
-                success: false,
-                error: error.message,
-                timestamp: Date.now()
-            };
-        }
+    async reactivateUser(
+        userAddress: string
+    ): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.reactivateUser(userAddress);
+        return tx;
     }
+
+    async setDefaultLimits(
+        data: SetLimitsDto
+    ): Promise<ethers.ContractTransactionResponse> {
+        const dailyLimit = ethers.parseEther(data.dailyLimit);
+        const monthlyLimit = ethers.parseEther(data.monthlyLimit);
+
+        const tx = await this.adminContract.setDefaultLimits(dailyLimit, monthlyLimit);
+        return tx;
+    }
+
+    async setCustomLimits(
+        data: CustomLimitsDto
+    ): Promise<ethers.ContractTransactionResponse> {
+        const dailyLimit = ethers.parseEther(data.dailyLimit);
+        const monthlyLimit = ethers.parseEther(data.monthlyLimit);
+
+        const tx = await this.adminContract.setCustomLimits(
+            data.userAddress,
+            dailyLimit,
+            monthlyLimit
+        );
+        return tx;
+    }
+
+    async setAccountCreator(
+        creatorAddress: string,
+        enabled: boolean
+    ): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.setAccountCreator(creatorAddress, enabled);
+        return tx;
+    }
+
+    async unlockAccount(
+        userAddress: string
+    ): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.unlockAccount(userAddress);
+        return tx;
+    }
+
+    async setTransferContract(
+        transferContractAddress: string
+    ): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.setTransferContract(transferContractAddress);
+        return tx;
+    }
+
+    async pause(): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.pause();
+        return tx;
+    }
+
+    async unpause(): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.unpause();
+        return tx;
+    }
+
+    // ========== UTILITY FUNCTIONS ==========
+
+    async waitForTransaction(tx: ethers.ContractTransactionResponse) {
+        const receipt = await tx.wait();
+        return receipt;
+    }
+
+    formatEther(value: bigint): string {
+        return ethers.formatEther(value);
+    }
+
+    parseEther(value: string): bigint {
+        return ethers.parseEther(value);
+    }
+
 
     private async hashPassword(password: string): Promise<string> {
         const bcrypt = require('bcryptjs');

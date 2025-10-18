@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { AuthService } from '../services/AuthService';
+//import { AuthService } from '../services/AuthService';
 import { UserManagerService } from '../services/UserManagerService';
 import { authenticateToken } from '../middleware/middleware';
 import { BlockchainService } from '../services/BlockchainService';
@@ -8,8 +8,8 @@ const router = express.Router();
 
 //const blockchain = new (require('../services/BlockchainService').BlockchainService)();
 const blockchain = new BlockchainService();
-const userManager = new UserManagerService(blockchain);
-const authService = new AuthService(blockchain, userManager);
+//const userManager = new UserManagerService(blockchain);
+//const authService = new AuthService(blockchain, userManager);
 
 /**
  * @openapi
@@ -38,20 +38,20 @@ const authService = new AuthService(blockchain, userManager);
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post('/register', async (req: Request, res: Response) => {
-    console.log('Register request received:', req.body);
-    try {
-        const result = await authService.register(req.body);
-        const status = result.success ? 201 : 400;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
+// router.post('/register', async (req: Request, res: Response) => {
+//     console.log('Register request received:', req.body);
+//     try {
+//         const result = await authService.register(req.body);
+//         const status = result.success ? 201 : 400;
+//         res.status(status).json(result);
+//     } catch (error: any) {
+//         res.status(500).json({
+//             success: false,
+//             error: error.message,
+//             timestamp: Date.now()
+//         });
+//     }
+// });
 
 /**
  * @openapi
@@ -76,20 +76,20 @@ router.post('/register', async (req: Request, res: Response) => {
  *       '401':
  *         description: Identifiants invalides
  */
-router.post('/login', async (req: Request, res: Response) => {
-    try {
-        console.log('Login request received:', req.body);
-        const result = await authService.login(req.body);
-        const status = result.success ? 200 : 401;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
+// router.post('/login', async (req: Request, res: Response) => {
+//     try {
+//         console.log('Login request received:', req.body);
+//         const result = await authService.login(req.body);
+//         const status = result.success ? 200 : 401;
+//         res.status(status).json(result);
+//     } catch (error: any) {
+//         res.status(500).json({
+//             success: false,
+//             error: error.message,
+//             timestamp: Date.now()
+//         });
+//     }
+// });
 
 
 /**
@@ -109,21 +109,21 @@ router.post('/login', async (req: Request, res: Response) => {
  *             schema:
  *               $ref: '#/components/schemas/MeResponse'
  */
-router.get('/me', authenticateToken, async (req: any, res: Response) => {
-    try {
-        const authHeader = req.headers['authorization'];
-        const token = authHeader.split(' ')[1];
-        const result = await authService.getMe(token);
-        const status = result.success ? 200 : 404;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
+// router.get('/me', authenticateToken, async (req: any, res: Response) => {
+//     try {
+//         const authHeader = req.headers['authorization'];
+//         const token = authHeader.split(' ')[1];
+//         const result = await authService.getMe(token);
+//         const status = result.success ? 200 : 404;
+//         res.status(status).json(result);
+//     } catch (error: any) {
+//         res.status(500).json({
+//             success: false,
+//             error: error.message,
+//             timestamp: Date.now()
+//         });
+//     }
+// });
 
 /**
  * @openapi
@@ -148,19 +148,19 @@ router.get('/me', authenticateToken, async (req: any, res: Response) => {
  *             schema:
  *               $ref: '#/components/schemas/GenericSuccess'
  */
-router.post('/kyc/submit', authenticateToken, async (req: any, res: Response) => {
-    try {
-        const userId = req.user.id;
-        const result = await authService.submitKyc(userId, req.body);
-        const status = result.success ? 200 : 400;
-        res.status(status).json(result);
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            timestamp: Date.now()
-        });
-    }
-});
+// router.post('/kyc/submit', authenticateToken, async (req: any, res: Response) => {
+//     try {
+//         const userId = req.user.id;
+//         const result = await authService.submitKyc(userId, req.body);
+//         const status = result.success ? 200 : 400;
+//         res.status(status).json(result);
+//     } catch (error: any) {
+//         res.status(500).json({
+//             success: false,
+//             error: error.message,
+//             timestamp: Date.now()
+//         });
+//     }
+// });
 
 export { router as authRouter };

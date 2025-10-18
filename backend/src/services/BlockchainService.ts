@@ -66,7 +66,6 @@ export class BlockchainService {
         }
 
         // Connecter le contrat au signer avant toute opération
-        const contractWithSigner = contract.connect(this.signer);
         const maxRetries = 3;
         let lastError: any;
 
@@ -183,7 +182,7 @@ export class BlockchainService {
 
         this.contracts = {
             testToken: new Contract(CONTRACT_ADDRESSES.testToken, ABIS.TestToken, signerOrProvider),
-            userManager: new Contract(CONTRACT_ADDRESSES.userManager, ABIS.UserManager.abi, signerOrProvider),
+            userManager: new Contract(CONTRACT_ADDRESSES.userManager, ABIS.UserManager, signerOrProvider),
             multiWallet: new Contract(CONTRACT_ADDRESSES.multiWallet, ABIS.MultiWallet, signerOrProvider),
             treasury: new Contract(CONTRACT_ADDRESSES.treasury, ABIS.TreasuryContract, signerOrProvider),
             exchange: new Contract(CONTRACT_ADDRESSES.exchange, ABIS.ExchangeContract, signerOrProvider),

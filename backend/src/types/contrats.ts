@@ -39,6 +39,32 @@ export interface User {
   failedLoginAttempts: BigNumberish;
   metadata: string;
 }
+export interface RegisterUserDto {
+  email: string;
+  country: string;
+  phoneHash: string;
+  metadata?: string;
+}
+
+export interface CreateUserForDto extends RegisterUserDto {
+  userAddress: string;
+}
+
+export interface UpdateUserDto {
+  email: string;
+  country: string;
+  metadata?: string;
+}
+
+export interface SetLimitsDto {
+  dailyLimit: string;
+  monthlyLimit: string;
+}
+
+export interface CustomLimitsDto extends SetLimitsDto {
+  userAddress: string;
+}
+
 
 // Limites utilisateur
 export interface UserLimits {

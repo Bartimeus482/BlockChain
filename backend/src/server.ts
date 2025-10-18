@@ -2,10 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { databaseInitializer } from './config/database.init';
-//import { blockchainInitializer } from './config/blockchain.init';
 import app from './app';
 import { authRouter } from './routes/auth.route';
-import { Wallet } from "ethers";
 import {userRouter} from "./routes/user.route";
 dotenv.config();
 
@@ -23,7 +21,7 @@ app.use(express.json({ limit: '10mb' }));
 
 
 // Routes business principales
-app.use('/api/auth', authRouter);
+//app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter)
 
 // Fonction de démarrage du serveur
