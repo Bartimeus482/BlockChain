@@ -64,7 +64,7 @@ export const ABIS = {
         "function getUserInfo(address) view returns (tuple(uint256 userId, string email, string country, string phoneHash, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
         "function getUserLimits(address) view returns (uint256 dailyLimit, uint256 monthlyLimit)",
         "function getTotalUsers() view returns (uint256)",
-        "function getUsers(uint256 offset, uint256 limit) view returns (address[])",
+        "function getUsers(uint256 offset, uint256 limit)  external view returns (address[] memory)",
         "function canTransfer(address userAddress, uint256 amount) view returns (bool)",
         "function getUserDailyLimit(address) view returns (uint256)",
         "function getUserMonthlyLimit(address) view returns (uint256)",
@@ -147,12 +147,31 @@ export const DEFAULT_CONFIG = {
 
 export const CONFIG = {
     PRIVATE_KEY: process.env.DEFAULT_PRIVATE_KEY || '',
-    USER_MANAGER_ADDRESS : process.env.ADDRESS || ''
+    ACCOUNT_CREATOR_PRIVATE_KEY: process.env.ACCOUNT_CREATOR_PRIVATE_KEY || process.env.DEFAULT_PRIVATE_KEY || '',
+    USER_MANAGER_ADDRESS: process.env.USER_MANAGER_ADDRESS || '',
+    ADMIN_ADDRESS: process.env.ADDRESS || '',
+    NETWORK: process.env.NETWORK || 'sepolia'
+};
+
+if (!CONFIG.USER_MANAGER_ADDRESS) {
+    throw new Error('❌ USER_MANAGER_ADDRESS is not set in .env file');
 }
 
+if (!CONFIG.PRIVATE_KEY) {
+    throw new Error('❌ DEFAULT_PRIVATE_KEY is not set in .env file');
+}
+
+console.log('✅ Configuration loaded:');
+console.log('  - Network:', CONFIG.NETWORK);
+console.log('  - User Manager Contract:', CONFIG.USER_MANAGER_ADDRESS);
+console.log('  - Admin Address:', CONFIG.ADMIN_ADDRESS);
+
+// Initialiser le provider
 // Initialiser le provider
 export const getProvider = () => {
-    return new ethers.JsonRpcProvider(NETWORKS.sepolia.rpcUrl);
+    const network = CONFIG.NETWORK as keyof typeof NETWORKS;
+    const rpcUrl = NETWORKS[network]?.rpcUrl || NETWORKS.sepolia.rpcUrl;
+    return new ethers.JsonRpcProvider(rpcUrl);
 };
 
 // Initialiser le wallet admin
@@ -163,6 +182,26 @@ export const getAdminWallet = () => {
 
 // Initialiser le wallet account creator
 export const getAccountCreatorWallet = () => {
-   // const provider = getProvider();
-    return new ethers.Wallet(CONFIG.PRIVATE_KEY, getProvider());
+    const provider = getProvider();
+    const privateKey = CONFIG.ACCOUNT_CREATOR_PRIVATE_KEY || CONFIG.PRIVATE_KEY;
+    return new ethers.Wallet(privateKey, provider);
+};
+
+// ✅ Fonction de vérification du déploiement
+export const verifyContractDeployment = async () => {
+    try {
+        const provider = getProvider();
+        const code = await provider.getCode(CONFIG.USER_MANAGER_ADDRESS);
+
+        if (code === '0x') {
+            throw new Error(`No contract deployed at ${CONFIG.USER_MANAGER_ADDRESS}`);
+        }
+
+        console.log('✅ Contract verified at:', CONFIG.USER_MANAGER_ADDRESS);
+        console.log('   Code length:', code.length);
+        return true;
+    } catch (error) {
+        console.error('❌ Contract verification failed:', error);
+        return false;
+    }
 };

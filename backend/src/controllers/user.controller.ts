@@ -84,6 +84,10 @@ export class UserController {
 
             const totalUsers = await this.userManagerService.getTotalUsers();
             console.log('totalUsers',totalUsers);
+            if (totalUsers === 0n || offset >= Number(totalUsers)) {
+                console.log('No users found or offset out of bounds');
+                return [];
+            }
             const users = await this.userManagerService.getUsers(offset, limit);
 
             console.log(users);
@@ -137,6 +141,8 @@ export class UserController {
         try {
             const { userAddress, email, country, phoneHash, metadata } = req.body;
 
+            // créer un wallet pour l'utilisateur à la création de compte
+
             if (!ethers.isAddress(userAddress)) {
                 return res.status(400).json({ error: 'Invalid user address format' });
             }
@@ -159,6 +165,7 @@ export class UserController {
                 metadata: metadata || ''
             });
 
+            console.log('TX',tx);
             const receipt = await this.userManagerService.waitForTransaction(tx);
 
             res.json({

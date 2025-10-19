@@ -1,7 +1,14 @@
 import {CreateUserForDto, CustomLimitsDto, RegisterUserDto, SetLimitsDto, UpdateUserDto,} from "../types/contrats";
 import {BlockchainService} from "./BlockchainService";
 import {ethers} from "ethers";
-import {ABIS, CONFIG, getAccountCreatorWallet, getAdminWallet, getProvider} from "../config/contracts";
+import {
+    ABIS,
+    CONFIG,
+    getAccountCreatorWallet,
+    getAdminWallet,
+    getProvider,
+    verifyContractDeployment
+} from "../config/contracts";
 
 export class UserManagerService {
     private contract: ethers.Contract;
@@ -12,23 +19,29 @@ export class UserManagerService {
         const provider = getProvider();
         const adminWallet = getAdminWallet();
         const accountCreatorWallet = getAccountCreatorWallet();
-
+         verifyContractDeployment();
         this.contract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
             provider
         );
 
+        //console.log("contract", this.contract);
+
         this.adminContract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
             adminWallet
         );
+
+        //console.log("adminContract", this.adminContract);
         this.accountCreatorContract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
             accountCreatorWallet
         );
+
+        //console.log("accountCreatorContract", this.accountCreatorContract);
     }
 
     async getUserInfo(userAddress: string) {
