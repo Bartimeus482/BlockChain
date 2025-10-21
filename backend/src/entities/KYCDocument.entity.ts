@@ -15,11 +15,11 @@ import { KYCStatus, DocumentType } from './enums';
 @Index(['userId'])
 @Index(['status'])
 export class KYCDocument {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.kycDocuments, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

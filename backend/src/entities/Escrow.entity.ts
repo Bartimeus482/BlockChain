@@ -13,8 +13,8 @@ import { Transaction } from './Transaction.entity';
 @Index(['sender'])
 @Index(['receiver'])
 export class Escrow {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'escrow_id', type: 'bigint', unique: true })
   escrowId!: string; // Smart contract ID

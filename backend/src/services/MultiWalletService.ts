@@ -1,12 +1,13 @@
-import { ApiResponse, CreateWalletRequest, TransactionResult, UpdateWalletRequest, Wallet, WalletStatus, WalletType } from "../types/contrats";
+//import { ApiResponse, CreateWalletRequest, TransactionResult, UpdateWalletRequest, Wallet, WalletStatus, WalletType } from "../types/contrats";
 import { BlockchainService } from "./BlockchainService";
+import {Wallet, WalletStatus, WalletType} from "../entities";
 
 export class MultiWalletService {
   constructor(
     private blockchain: BlockchainService,
   ) {}
 
-  async createWallet(request: CreateWalletRequest, userId: string): Promise<ApiResponse<TransactionResult>> {
+  async createWallet(request: any, userId: string) {
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.multiWallet,
@@ -34,7 +35,7 @@ export class MultiWalletService {
     }
   }
 
-  async updateWallet(request: UpdateWalletRequest): Promise<ApiResponse<TransactionResult>> {
+  async updateWallet(request: any){
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.multiWallet,
@@ -56,7 +57,7 @@ export class MultiWalletService {
     }
   }
 
-  async getWalletInfo(walletId: string): Promise<ApiResponse<Wallet>> {
+  async getWalletInfo(walletId: string){
     try {
       const walletInfo = await this.blockchain.callView(
         this.blockchain.multiWallet,
@@ -64,7 +65,14 @@ export class MultiWalletService {
         [walletId]
       );
 
+      /*
       const wallet: Wallet = {
+        currencyBalances: [],
+        id: 0,
+        isDefault: false,
+        transactionsFrom: [],
+        transactionsTo: [],
+        updatedAt:
         walletId: walletInfo.walletId,
         owner: walletInfo.owner,
         label: walletInfo.label,
@@ -78,11 +86,11 @@ export class MultiWalletService {
         createdAt: walletInfo.createdAt,
         lastActivity: walletInfo.lastActivity,
         metadata: walletInfo.metadata
-      };
+      };*/
 
       return {
         success: true,
-        data: wallet,
+        //data: wallet,
         timestamp: Date.now()
       };
     } catch (error: any) {
@@ -94,7 +102,7 @@ export class MultiWalletService {
     }
   }
 
-  async getUserWallets(userAddress: string): Promise<ApiResponse<string[]>> {
+  async getUserWallets(userAddress: string) {
     try {
       const walletIds = await this.blockchain.callView(
         this.blockchain.multiWallet,
@@ -116,7 +124,7 @@ export class MultiWalletService {
     }
   }
 
-  async getUserWalletsDetails(userAddress: string): Promise<ApiResponse<Wallet[]>> {
+  async getUserWalletsDetails(userAddress: string){
     try {
       const walletsData = await this.blockchain.callView(
         this.blockchain.multiWallet,
@@ -154,7 +162,7 @@ export class MultiWalletService {
     }
   }
 
-  async getBalance(walletId: string, currency: string): Promise<ApiResponse<string>> {
+  async getBalance(walletId: string, currency: string){
     try {
       const balance = await this.blockchain.callView(
         this.blockchain.multiWallet,
@@ -176,7 +184,7 @@ export class MultiWalletService {
     }
   }
 
-  async addCurrency(walletId: string, currency: string): Promise<ApiResponse<TransactionResult>> {
+  async addCurrency(walletId: string, currency: string){
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.multiWallet,
@@ -198,7 +206,7 @@ export class MultiWalletService {
     }
   }
 
-  async setActiveWallet(walletId: string): Promise<ApiResponse<TransactionResult>> {
+  async setActiveWallet(walletId: string){
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.multiWallet,

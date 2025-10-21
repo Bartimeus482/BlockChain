@@ -15,11 +15,10 @@ import { NotificationType } from './enums';
 @Index(['isRead'])
 @Index(['createdAt'])
 export class Notification {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
-
+  @PrimaryGeneratedColumn()
+  id!: number;
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.notifications, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

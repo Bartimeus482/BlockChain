@@ -13,8 +13,8 @@ import { Transaction } from './Transaction.entity';
 @Index(['owner'])
 @Index(['status'])
 export class Wallet {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'wallet_id', type: 'bigint', unique: true })
   walletId!: string; // Smart contract ID

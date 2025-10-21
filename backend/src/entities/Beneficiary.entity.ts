@@ -19,11 +19,11 @@ import { Transaction } from './Transaction.entity';
 @Index(['phoneNumber'])
 
 export class Beneficiary {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.beneficiaries, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

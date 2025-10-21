@@ -1,7 +1,7 @@
 import {ethers, Contract, Wallet, JsonRpcProvider, FallbackProvider} from 'ethers';
 import {ABIS, CONTRACT_ADDRESSES, NETWORKS, DEFAULT_CONFIG} from '../config/contracts';
 
-import {TransactionResult} from '../types/contrats';
+//import {TransactionResult} from '../types/contrats';
 
 export class BlockchainService {
 
@@ -59,7 +59,7 @@ export class BlockchainService {
 
 
     /*** Exécuter une transaction avec retry automatique*/
-    async executeTransaction(contract: Contract, methodName: any, args: any[], overrides?: any): Promise<TransactionResult> {
+    async executeTransaction(contract: Contract, methodName: any, args: any[], overrides?: any){
         console.log("signer", this.signer);
         if (!this.signer) {
             throw new Error('Signer required for transactions');

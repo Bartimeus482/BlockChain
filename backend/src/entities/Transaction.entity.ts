@@ -22,8 +22,8 @@ import { TransactionType, PaymentMethod, TransactionStatus } from './enums';
 @Index(['status'])
 @Index(['createdAt'])
 export class Transaction {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'transaction_hash', unique: true, nullable: true })
   transactionHash?: string;

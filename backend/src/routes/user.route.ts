@@ -1,80 +1,225 @@
-// routes/userManager.routes.ts
-
 import { Router } from 'express';
 import { UserController } from '../controllers/user.controller';
+import {authMiddleware} from "../middleware/auth.middleware";
 
 const router = Router();
 const userController = new UserController();
 
-// ============================================================================
-// READ ROUTES
-// ============================================================================
+/**
+ * @swagger
+ * components:
+ *   securitySchemes:
+ *     BearerAuth:
+ *       type: http
+ *       scheme: bearer
+ *       bearerFormat: JWT
+ *       description: JWT token obtenu lors du login
+ */
 
 /**
  * @swagger
- * /api/users/{address}:
+ * /api/users/id/{userId}:
  *   get:
  *     tags:
  *       - UserManager - Read
- *     summary: Obtenir les informations d'un utilisateur
- *     description: Récupère les informations complètes d'un utilisateur ainsi que ses limites de transfert
- *     operationId: getUserInfo
+ *     summary: Récupérer les informations d'un utilisateur par son userId
+ *     description: Récupère les informations complètes d'un utilisateur à partir de son identifiant unique (bytes32)
+ *     operationId: getUserInfoById
  *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         description: L'identifiant unique de l'utilisateur (bytes32)
+ *         schema:
+ *           type: string
+ *           example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
  *     responses:
  *       '200':
  *         description: Informations utilisateur récupérées avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/UserInfoResponse'
- *             examples:
- *               success:
- *                 $ref: '#/components/examples/UserInfoExample'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     userId:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     country:
+ *                       type: string
+ *                     phoneHash:
+ *                       type: string
+ *                     walletAddress:
+ *                       type: string
+ *                     isActive:
+ *                       type: boolean
+ *                     createdAt:
+ *                       type: string
+ *                     lastLoginDate:
+ *                       type: string
+ *                     failedLoginAttempts:
+ *                       type: string
+ *                     metadata:
+ *                       type: string
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: Format de userId invalide
  *       '404':
- *         $ref: '#/components/responses/NotFoundError'
+ *         description: Utilisateur non trouvé
  *       '500':
- *         $ref: '#/components/responses/ServerError'
+ *         description: Erreur serveur
  */
-router.get('/:address', userController.getUserInfo);
+router.get('/id/:userId', userController.getUserInfo);
 
 /**
  * @swagger
- * /api/users/{address}/registered:
+ * /api/users/wallet/{address}:
  *   get:
  *     tags:
  *       - UserManager - Read
- *     summary: Vérifier si un utilisateur est enregistré
- *     description: Vérifie si une adresse Ethereum est enregistrée dans le système
- *     operationId: checkRegistration
+ *     summary: Récupérer les informations d'un utilisateur par son wallet
+ *     description: Récupère les informations complètes d'un utilisateur à partir de son adresse de wallet
+ *     operationId: getUserInfoByWallet
  *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
+ *       - name: address
+ *         in: path
+ *         required: true
+ *         description: L'adresse Ethereum du wallet
+ *         schema:
+ *           type: string
+ *           example: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
  *     responses:
  *       '200':
- *         description: Statut d'enregistrement vérifié
+ *         description: Informations utilisateur récupérées avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/UserRegistrationResponse'
- *             examples:
- *               registered:
- *                 value:
- *                   success: true
- *                   data:
- *                     isRegistered: true
- *               notRegistered:
- *                 value:
- *                   success: true
- *                   data:
- *                     isRegistered: false
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     userId:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     country:
+ *                       type: string
+ *                     walletAddress:
+ *                       type: string
+ *                     isActive:
+ *                       type: boolean
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: Adresse invalide
+ *       '404':
+ *         description: Wallet non lié à un utilisateur
  *       '500':
- *         $ref: '#/components/responses/ServerError'
+ *         description: Erreur serveur
  */
-router.get('/:address/registered', userController.checkRegistration);
+router.get('/wallet/:address', userController.getUserInfoByWallet);
+
+/**
+ * @swagger
+ * /api/users/wallet/{address}/linked:
+ *   get:
+ *     tags:
+ *       - UserManager - Read
+ *     summary: Vérifier si un wallet est lié à un utilisateur
+ *     description: Vérifie si une adresse de wallet est déjà liée à un compte utilisateur
+ *     operationId: checkWalletLinked
+ *     parameters:
+ *       - name: address
+ *         in: path
+ *         required: true
+ *         description: L'adresse Ethereum du wallet à vérifier
+ *         schema:
+ *           type: string
+ *           example: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+ *     responses:
+ *       '200':
+ *         description: Vérification effectuée avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     isLinked:
+ *                       type: boolean
+ *                       example: true
+ *       '400':
+ *         description: Format d'adresse invalide
+ *       '500':
+ *         description: Erreur serveur
+ */
+router.get('/wallet/:address/linked', userController.checkWalletLinked);
+
+/**
+ * @swagger
+ * /api/users/wallet/{address}/login-status:
+ *   get:
+ *     tags:
+ *       - UserManager - Read
+ *     summary: Vérifier le statut de connexion d'un utilisateur
+ *     description: Vérifie si un utilisateur est connecté et récupère les informations de sa session active
+ *     operationId: checkLoginStatus
+ *     parameters:
+ *       - name: address
+ *         in: path
+ *         required: true
+ *         description: L'adresse Ethereum du wallet
+ *         schema:
+ *           type: string
+ *           example: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+ *     responses:
+ *       '200':
+ *         description: Statut récupéré avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   oneOf:
+ *                     - type: object
+ *                       properties:
+ *                         isLoggedIn:
+ *                           type: boolean
+ *                           example: true
+ *                         session:
+ *                           type: object
+ *                           properties:
+ *                             email:
+ *                               type: string
+ *                             loginTime:
+ *                               type: string
+ *                             lastActivity:
+ *                               type: string
+ *                     - type: object
+ *                       properties:
+ *                         isLoggedIn:
+ *                           type: boolean
+ *                           example: false
+ *       '400':
+ *         description: Format d'adresse invalide
+ *       '500':
+ *         description: Erreur serveur
+ */
+router.get('/wallet/:address/login-status', userController.checkLoginStatus);
 
 /**
  * @swagger
@@ -82,89 +227,57 @@ router.get('/:address/registered', userController.checkRegistration);
  *   get:
  *     tags:
  *       - UserManager - Read
- *     summary: Obtenir la liste de tous les utilisateurs
- *     description: Récupère une liste paginée de toutes les adresses utilisateurs enregistrées
+ *     summary: Récupérer tous les utilisateurs avec pagination
+ *     description: Récupère une liste paginée de tous les identifiants utilisateurs (userIds)
  *     operationId: getAllUsers
  *     parameters:
- *       - $ref: '#/components/parameters/OffsetParam'
- *       - $ref: '#/components/parameters/LimitParam'
+ *       - name: offset
+ *         in: query
+ *         description: Position de départ pour la pagination
+ *         schema:
+ *           type: integer
+ *           default: 0
+ *           example: 0
+ *       - name: limit
+ *         in: query
+ *         description: Nombre maximum d'éléments à retourner
+ *         schema:
+ *           type: integer
+ *           default: 100
+ *           maximum: 1000
+ *           example: 10
  *     responses:
  *       '200':
  *         description: Liste des utilisateurs récupérée avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/UserListResponse'
- *             examples:
- *               success:
- *                 value:
- *                   success: true
- *                   data:
- *                     total: "1250"
- *                     offset: 0
- *                     limit: 10
- *                     users:
- *                       - "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
- *                       - "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
- *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     total:
+ *                       type: string
+ *                       example: "150"
+ *                     offset:
+ *                       type: integer
+ *                       example: 0
+ *                     limit:
+ *                       type: integer
+ *                       example: 10
+ *                     userIds:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       example: ["0x1234...abcd", "0x5678...efgh"]
  *       '500':
- *         $ref: '#/components/responses/ServerError'
+ *         description: Erreur serveur
  */
 router.get('/', userController.getAllUsers);
-
-/**
- * @swagger
- * /api/users/{address}/can-transfer:
- *   post:
- *     tags:
- *       - UserManager - Read
- *     summary: Vérifier si un utilisateur peut effectuer un transfert
- *     description: Vérifie si un utilisateur peut effectuer un transfert d'un montant donné selon ses limites quotidiennes et mensuelles
- *     operationId: checkTransferCapability
- *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/CanTransferRequest'
- *           examples:
- *             smallAmount:
- *               value:
- *                 amount: "500"
- *               summary: Petit montant (500 EUR)
- *             largeAmount:
- *               value:
- *                 amount: "5000"
- *               summary: Gros montant (5000 EUR)
- *     responses:
- *       '200':
- *         description: Vérification effectuée avec succès
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/CanTransferResponse'
- *             examples:
- *               canTransfer:
- *                 value:
- *                   success: true
- *                   data:
- *                     canTransfer: true
- *                 summary: Transfert autorisé
- *               cannotTransfer:
- *                 value:
- *                   success: true
- *                   data:
- *                     canTransfer: false
- *                 summary: Transfert refusé (limite dépassée)
- *       '400':
- *         $ref: '#/components/responses/ValidationError'
- *       '500':
- *         $ref: '#/components/responses/ServerError'
- */
-router.post('/:address/can-transfer', userController.checkTransferCapability);
 
 // ============================================================================
 // WRITE ROUTES (ACCOUNT CREATOR)
@@ -175,15 +288,12 @@ router.post('/:address/can-transfer', userController.checkTransferCapability);
  * /api/users/create:
  *   post:
  *     tags:
- *       - UserManager - Write
- *     summary: Créer un utilisateur pour une adresse donnée
+ *       - UserManager - Write (Account Creator)
+ *     summary: Créer un utilisateur sans wallet
  *     description: |
- *       Crée un nouvel utilisateur sur la blockchain. Cette opération nécessite les droits Account Creator.
- *
- *       **Important:**
- *       - Le serveur paie les frais de gas
- *       - L'adresse ne doit pas être déjà enregistrée
- *       - L'email et le phoneHash doivent être uniques
+ *       Crée un nouvel utilisateur sur la blockchain sans wallet associé.
+ *       L'utilisateur pourra lier son wallet ultérieurement.
+ *       **Nécessite les droits Account Creator.**
  *     operationId: createUserFor
  *     security:
  *       - ApiKeyAuth: []
@@ -192,35 +302,482 @@ router.post('/:address/can-transfer', userController.checkTransferCapability);
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/CreateUserRequest'
- *           examples:
- *             standard:
- *               $ref: '#/components/examples/CreateUserExample'
- *             minimal:
- *               value:
- *                 userAddress: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
- *                 email: "jane@example.com"
- *                 country: "BE"
- *                 phoneHash: "0xabcdef1234567890..."
- *               summary: Création minimale (sans metadata)
+ *             type: object
+ *             required:
+ *               - email
+ *               - country
+ *               - phoneHash
+ *               - password
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Email de l'utilisateur (doit être unique)
+ *                 example: "john.doe@example.com"
+ *               country:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 2
+ *                 description: Code pays ISO (2 lettres)
+ *                 example: "FR"
+ *               phoneHash:
+ *                 type: string
+ *                 description: Hash du numéro de téléphone (keccak256)
+ *                 example: "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+ *               password:
+ *                 type: string
+ *                 minLength: 8
+ *                 description: Mot de passe de l'utilisateur (min 8 caractères)
+ *                 example: "SecurePass123!"
+ *               metadata:
+ *                 type: string
+ *                 description: Métadonnées JSON optionnelles
+ *                 example: '{"firstName":"John","lastName":"Doe"}'
  *     responses:
  *       '200':
- *         description: Utilisateur créé avec succès sur la blockchain
+ *         description: Utilisateur créé avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
- *             examples:
- *               success:
- *                 $ref: '#/components/examples/TransactionExample'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     userId:
+ *                       type: string
+ *                       description: ID unique de l'utilisateur créé
+ *                     message:
+ *                       type: string
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: Données invalides ou email/téléphone déjà utilisé
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé (pas de droits Account Creator)
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
+ *         description: Erreur blockchain
  */
 router.post('/create', userController.createUserFor);
+
+// ============================================================================
+// WRITE ROUTES (USER WITH WALLET)
+// ============================================================================
+
+/**
+ * @swagger
+ * /api/users/link-wallet:
+ *   post:
+ *     tags:
+ *       - UserManager - Write (User)
+ *     summary: Lier un wallet à un compte utilisateur
+ *     description: |
+ *       Permet à un utilisateur de lier son wallet à son compte créé précédemment.
+ *       L'utilisateur doit fournir son email et mot de passe pour vérification.
+ *     operationId: linkWallet
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - privateKey
+ *               - email
+ *               - password
+ *             properties:
+ *               privateKey:
+ *                 type: string
+ *                 description: Clé privée du wallet à lier
+ *                 example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Email du compte
+ *                 example: "john.doe@example.com"
+ *               password:
+ *                 type: string
+ *                 description: Mot de passe du compte
+ *                 example: "SecurePass123!"
+ *     responses:
+ *       '200':
+ *         description: Wallet lié avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     walletAddress:
+ *                       type: string
+ *                     message:
+ *                       type: string
+ *       '400':
+ *         description: Données manquantes ou invalides
+ *       '401':
+ *         description: Identifiants incorrects
+ *       '409':
+ *         description: Wallet déjà lié
+ *       '500':
+ *         description: Erreur blockchain
+ */
+router.post('/link-wallet', userController.linkWallet);
+
+/**
+ * @swagger
+ * /api/users/login:
+ *   post:
+ *     tags:
+ *       - UserManager - Write (User)
+ *     summary: Connexion d'un utilisateur
+ *     description: |
+ *       Authentifie un utilisateur avec son email et mot de passe.
+ *       Crée une session active sur la blockchain.
+ *       Architecture custodial : le wallet est géré par le backend.
+ *     operationId: login
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *               - password
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: "john.doe@example.com"
+ *               password:
+ *                 type: string
+ *                 example: "SecurePass123!"
+ *           examples:
+ *             standard:
+ *               summary: Login standard
+ *               value:
+ *                 email: "john.doe@example.com"
+ *                 password: "SecurePass123!"
+ *     responses:
+ *       '200':
+ *         description: Connexion réussie
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     walletAddress:
+ *                       type: string
+ *                     message:
+ *                       type: string
+ *       '400':
+ *         description: Données manquantes
+ *       '401':
+ *         description: Identifiants incorrects
+ *       '423':
+ *         description: Compte verrouillé (trop de tentatives échouées)
+ *       '500':
+ *         description: Erreur blockchain
+ */
+router.post('/login', userController.login);
+
+/**
+ * @swagger
+ * /api/users/logout:
+ *   post:
+ *     tags:
+ *       - UserManager - Write (User)
+ *     summary: Déconnexion d'un utilisateur
+ *     description: Ferme la session active de l'utilisateur sur la blockchain
+ *     operationId: logout
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *     responses:
+ *       '200':
+ *         description: Déconnexion réussie
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     message:
+ *                       type: string
+ *       '400':
+ *         description: Clé privée manquante
+ *       '404':
+ *         description: Aucune session active
+ *       '500':
+ *         description: Erreur blockchain
+ */
+router.post('/logout', userController.logout);
+
+/**
+ * @swagger
+ * /api/users/change-password:
+ *   put:
+ *     tags:
+ *       - UserManager - Write (User)
+ *     summary: Changer le mot de passe
+ *     description: |
+ *       Permet à un utilisateur authentifié de changer son mot de passe.
+ *       Nécessite un token JWT valide dans l'en-tête Authorization.
+ *       Le mot de passe est mis à jour en base de données et sur la blockchain si le wallet est lié.
+ *     operationId: changePassword
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - oldPassword
+ *               - newPassword
+ *             properties:
+ *               oldPassword:
+ *                 type: string
+ *                 description: Ancien mot de passe
+ *                 example: "SecurePass123!"
+ *               newPassword:
+ *                 type: string
+ *                 minLength: 8
+ *                 description: Nouveau mot de passe (min 8 caractères)
+ *                 example: "NewSecurePass456!"
+ *           examples:
+ *             standard:
+ *               summary: Changement de mot de passe standard
+ *               value:
+ *                 oldPassword: "SecurePass123!"
+ *                 newPassword: "NewSecurePass456!"
+ *     responses:
+ *       '200':
+ *         description: Mot de passe changé avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     message:
+ *                       type: string
+ *                       example: "Password changed successfully"
+ *                     updatedInDatabase:
+ *                       type: boolean
+ *                       example: true
+ *                     updatedOnBlockchain:
+ *                       type: boolean
+ *                       example: true
+ *                     transactionHash:
+ *                       type: string
+ *                       example: "0xabc123..."
+ *                     blockNumber:
+ *                       type: number
+ *                       example: 12345678
+ *             examples:
+ *               withBlockchain:
+ *                 summary: Mise à jour avec blockchain
+ *                 value:
+ *                   success: true
+ *                   data:
+ *                     message: "Password changed successfully"
+ *                     updatedInDatabase: true
+ *                     updatedOnBlockchain: true
+ *                     transactionHash: "0xabc123..."
+ *                     blockNumber: 12345678
+ *               withoutBlockchain:
+ *                 summary: Mise à jour sans blockchain (wallet non lié)
+ *                 value:
+ *                   success: true
+ *                   data:
+ *                     message: "Password changed successfully"
+ *                     updatedInDatabase: true
+ *                     updatedOnBlockchain: false
+ *       '400':
+ *         description: Données invalides
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 error:
+ *                   type: string
+ *             examples:
+ *               missingFields:
+ *                 summary: Champs manquants
+ *                 value:
+ *                   error: "Missing required fields: oldPassword, newPassword"
+ *               weakPassword:
+ *                 summary: Mot de passe trop court
+ *                 value:
+ *                   error: "Le mot de passe doit contenir au moins 8 caractères"
+ *               samePassword:
+ *                 summary: Même mot de passe
+ *                 value:
+ *                   error: "New password must be different from old password"
+ *       '401':
+ *         description: Non authentifié ou ancien mot de passe incorrect
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 error:
+ *                   type: string
+ *             examples:
+ *               noToken:
+ *                 summary: Token manquant
+ *                 value:
+ *                   error: "Authentication token required"
+ *               invalidToken:
+ *                 summary: Token invalide
+ *                 value:
+ *                   error: "Invalid or expired token"
+ *               wrongPassword:
+ *                 summary: Ancien mot de passe incorrect
+ *                 value:
+ *                   success: false
+ *                   error: "Invalid old password"
+ *       '404':
+ *         description: Utilisateur non trouvé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "User not found"
+ *       '500':
+ *         description: Erreur serveur
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+router.put('/change-password', authMiddleware, userController.changePassword);
+
+/**
+ * @swagger
+ * /api/users/update-info:
+ *   put:
+ *     tags:
+ *       - UserManager - Write (User)
+ *     summary: Mettre à jour les informations utilisateur
+ *     description: |
+ *       Permet à un utilisateur connecté de mettre à jour son email, pays et métadonnées.
+ *       L'utilisateur doit être connecté pour effectuer cette opération.
+ *     operationId: updateUserInfo
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - privateKey
+ *               - email
+ *               - country
+ *             properties:
+ *               privateKey:
+ *                 type: string
+ *                 description: Clé privée du wallet
+ *                 example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Nouvel email
+ *                 example: "john.updated@example.com"
+ *               country:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 2
+ *                 description: Nouveau code pays (2 lettres)
+ *                 example: "US"
+ *               metadata:
+ *                 type: string
+ *                 description: Nouvelles métadonnées JSON
+ *                 example: '{"firstName":"John","lastName":"Doe Updated"}'
+ *     responses:
+ *       '200':
+ *         description: Informations mises à jour avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     message:
+ *                       type: string
+ *       '400':
+ *         description: Données invalides ou email déjà utilisé
+ *       '401':
+ *         description: Non connecté
+ *       '500':
+ *         description: Erreur blockchain
+ */
+router.put('/update-info', userController.updateUserInfo);
 
 // ============================================================================
 // ADMIN ROUTES
@@ -228,197 +785,158 @@ router.post('/create', userController.createUserFor);
 
 /**
  * @swagger
- * /api/users/{address}/deactivate:
+ * /api/users/id/{userId}/deactivate:
  *   put:
  *     tags:
  *       - UserManager - Admin
  *     summary: Désactiver un utilisateur
- *     description: Désactive le compte d'un utilisateur. L'utilisateur ne pourra plus effectuer de transferts jusqu'à réactivation.
+ *     description: |
+ *       Désactive le compte d'un utilisateur. L'utilisateur ne pourra plus se connecter
+ *       ni effectuer d'opérations jusqu'à réactivation.
+ *       **Nécessite les droits Admin.**
  *     operationId: deactivateUser
  *     security:
  *       - ApiKeyAuth: []
  *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         description: L'identifiant unique de l'utilisateur (bytes32)
+ *         schema:
+ *           type: string
+ *           example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
  *     responses:
  *       '200':
  *         description: Utilisateur désactivé avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     message:
+ *                       type: string
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: userId invalide
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé
  *       '404':
- *         $ref: '#/components/responses/NotFoundError'
+ *         description: Utilisateur non trouvé
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
+ *         description: Erreur blockchain
  */
-router.put('/:address/deactivate', userController.deactivateUser);
+router.put('/id/:userId/deactivate', userController.deactivateUser);
 
 /**
  * @swagger
- * /api/users/{address}/reactivate:
+ * /api/users/id/{userId}/reactivate:
  *   put:
  *     tags:
  *       - UserManager - Admin
  *     summary: Réactiver un utilisateur
- *     description: Réactive le compte d'un utilisateur précédemment désactivé
+ *     description: |
+ *       Réactive le compte d'un utilisateur précédemment désactivé.
+ *       **Nécessite les droits Admin.**
  *     operationId: reactivateUser
  *     security:
  *       - ApiKeyAuth: []
  *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         description: L'identifiant unique de l'utilisateur (bytes32)
+ *         schema:
+ *           type: string
+ *           example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
  *     responses:
  *       '200':
  *         description: Utilisateur réactivé avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     message:
+ *                       type: string
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: userId invalide
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé
  *       '404':
- *         $ref: '#/components/responses/NotFoundError'
+ *         description: Utilisateur non trouvé
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
+ *         description: Erreur blockchain
  */
-router.put('/:address/reactivate', userController.reactivateUser);
+router.put('/id/:userId/reactivate', userController.reactivateUser);
 
 /**
  * @swagger
- * /api/users/{address}/unlock:
+ * /api/users/id/{userId}/unlock:
  *   put:
  *     tags:
  *       - UserManager - Admin
  *     summary: Débloquer un compte utilisateur
  *     description: |
  *       Réinitialise les tentatives de connexion échouées et débloque le compte.
- *
  *       Un compte est verrouillé après 5 tentatives de connexion échouées.
+ *       **Nécessite les droits Admin.**
  *     operationId: unlockAccount
  *     security:
  *       - ApiKeyAuth: []
  *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         description: L'identifiant unique de l'utilisateur (bytes32)
+ *         schema:
+ *           type: string
+ *           example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
  *     responses:
  *       '200':
  *         description: Compte débloqué avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     message:
+ *                       type: string
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: userId invalide
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé
  *       '404':
- *         $ref: '#/components/responses/NotFoundError'
+ *         description: Utilisateur non trouvé
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
+ *         description: Erreur blockchain
  */
-router.put('/:address/unlock', userController.unlockAccount);
-
-/**
- * @swagger
- * /api/users/limits/default:
- *   put:
- *     tags:
- *       - UserManager - Admin
- *     summary: Définir les limites par défaut
- *     description: |
- *       Configure les limites quotidiennes et mensuelles par défaut pour tous les utilisateurs.
- *
- *       Ces limites s'appliquent à tous les utilisateurs qui n'ont pas de limites personnalisées.
- *     operationId: setDefaultLimits
- *     security:
- *       - ApiKeyAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/SetDefaultLimitsRequest'
- *           examples:
- *             standard:
- *               value:
- *                 dailyLimit: "2000"
- *                 monthlyLimit: "10000"
- *               summary: Limites standard
- *             premium:
- *               value:
- *                 dailyLimit: "10000"
- *                 monthlyLimit: "50000"
- *               summary: Limites premium
- *     responses:
- *       '200':
- *         description: Limites par défaut mises à jour
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
- *       '400':
- *         $ref: '#/components/responses/ValidationError'
- *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
- *       '500':
- *         $ref: '#/components/responses/BlockchainError'
- */
-router.put('/limits/default', userController.setDefaultLimits);
-
-/**
- * @swagger
- * /api/users/{address}/limits:
- *   put:
- *     tags:
- *       - UserManager - Admin
- *     summary: Définir des limites personnalisées
- *     description: |
- *       Configure des limites personnalisées pour un utilisateur spécifique.
- *
- *       Pour revenir aux limites par défaut, définissez les deux valeurs à 0.
- *     operationId: setCustomLimits
- *     security:
- *       - ApiKeyAuth: []
- *     parameters:
- *       - $ref: '#/components/parameters/UserAddress'
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/SetCustomLimitsRequest'
- *           examples:
- *             vip:
- *               value:
- *                 dailyLimit: "50000"
- *                 monthlyLimit: "200000"
- *               summary: Limites VIP
- *             resetToDefault:
- *               value:
- *                 dailyLimit: "0"
- *                 monthlyLimit: "0"
- *               summary: Réinitialiser aux limites par défaut
- *     responses:
- *       '200':
- *         description: Limites personnalisées définies
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
- *       '400':
- *         $ref: '#/components/responses/ValidationError'
- *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
- *       '404':
- *         $ref: '#/components/responses/NotFoundError'
- *       '500':
- *         $ref: '#/components/responses/BlockchainError'
- */
-router.put('/:address/limits', userController.setCustomLimits);
+router.put('/id/:userId/unlock', userController.unlockAccount);
 
 /**
  * @swagger
@@ -429,8 +947,8 @@ router.put('/:address/limits', userController.setCustomLimits);
  *     summary: Ajouter/retirer un account creator
  *     description: |
  *       Autorise ou révoque les droits de création de compte pour une adresse.
- *
  *       Les account creators peuvent créer des comptes pour d'autres utilisateurs.
+ *       **Nécessite les droits Owner.**
  *     operationId: setAccountCreator
  *     security:
  *       - ApiKeyAuth: []
@@ -439,33 +957,46 @@ router.put('/:address/limits', userController.setCustomLimits);
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/AccountCreatorRequest'
- *           examples:
- *             add:
- *               value:
- *                 address: "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
- *                 enabled: true
- *               summary: Ajouter un account creator
- *             remove:
- *               value:
- *                 address: "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
- *                 enabled: false
- *               summary: Retirer un account creator
+ *             type: object
+ *             required:
+ *               - address
+ *               - enabled
+ *             properties:
+ *               address:
+ *                 type: string
+ *                 description: Adresse Ethereum à autoriser/révoquer
+ *                 example: "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
+ *               enabled:
+ *                 type: boolean
+ *                 description: true pour autoriser, false pour révoquer
+ *                 example: true
  *     responses:
  *       '200':
  *         description: Droits mis à jour avec succès
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/TransactionResponse'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                     blockNumber:
+ *                       type: number
+ *                     message:
+ *                       type: string
  *       '400':
- *         $ref: '#/components/responses/ValidationError'
+ *         description: Adresse invalide ou enabled non booléen
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
- */
-router.post('/account-creator', userController.setAccountCreator);
+ *         description: Erreur blockchain
+ * */
+ router.post('/account-creator', userController.setAccountCreator);
 
 /**
  * @swagger
@@ -476,8 +1007,8 @@ router.post('/account-creator', userController.setAccountCreator);
  *     summary: Mettre en pause le contrat
  *     description: |
  *       Suspend toutes les opérations sur le contrat en cas d'urgence.
- *
  *       ⚠️ **ATTENTION:** Cette action bloque toutes les opérations utilisateurs !
+ *       **Nécessite les droits Owner.**
  *     operationId: pauseContract
  *     security:
  *       - ApiKeyAuth: []
@@ -487,19 +1018,27 @@ router.post('/account-creator', userController.setAccountCreator);
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/ContractActionResponse'
- *             examples:
- *               success:
- *                 value:
- *                   success: true
- *                   data:
- *                     transactionHash: "0xabc123..."
- *                     blockNumber: 12345678
- *                     message: "Contract paused successfully"
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                       example: "0xabc123..."
+ *                     blockNumber:
+ *                       type: number
+ *                       example: 12345678
+ *                     message:
+ *                       type: string
+ *                       example: "Contract paused"
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé (seul le owner peut pauser)
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
+ *         description: Erreur blockchain
  */
 router.post('/pause', userController.pauseContract);
 
@@ -510,7 +1049,10 @@ router.post('/pause', userController.pauseContract);
  *     tags:
  *       - UserManager - Admin
  *     summary: Reprendre le contrat
- *     description: Réactive le contrat après une pause d'urgence
+ *     description: |
+ *       Réactive le contrat après une pause d'urgence.
+ *       Toutes les opérations redeviennent possibles.
+ *       **Nécessite les droits Owner.**
  *     operationId: unpauseContract
  *     security:
  *       - ApiKeyAuth: []
@@ -520,21 +1062,28 @@ router.post('/pause', userController.pauseContract);
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/ContractActionResponse'
- *             examples:
- *               success:
- *                 value:
- *                   success: true
- *                   data:
- *                     transactionHash: "0xabc123..."
- *                     blockNumber: 12345678
- *                     message: "Contract unpaused successfully"
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     transactionHash:
+ *                       type: string
+ *                       example: "0xabc123..."
+ *                     blockNumber:
+ *                       type: number
+ *                       example: 12345679
+ *                     message:
+ *                       type: string
+ *                       example: "Contract unpaused"
  *       '401':
- *         $ref: '#/components/responses/UnauthorizedError'
+ *         description: Non autorisé (seul le owner peut reprendre)
  *       '500':
- *         $ref: '#/components/responses/BlockchainError'
+ *         description: Erreur blockchain
  */
 router.post('/unpause', userController.unpauseContract);
 
-//export default router;
-export { router as userRouter };
+export { router as userRouter }

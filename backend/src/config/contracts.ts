@@ -52,36 +52,59 @@ export const ABIS = {
     ],
 
     UserManager: [
-        // Events
-        "event UserRegistered(address indexed userAddress, uint256 indexed userId, string email, string country, uint256 timestamp)",
-        "event UserUpdated(address indexed userAddress, string email, string country, uint256 timestamp)",
-        "event UserDeactivated(address indexed userAddress, uint256 timestamp)",
-        "event UserReactivated(address indexed userAddress, uint256 timestamp)",
+        // ========== EVENTS ==========
+        "event UserCreated(bytes32 indexed userId, string email, string country, uint256 timestamp)",
+        "event WalletLinkedToUser(bytes32 indexed userId, address indexed walletAddress, uint256 timestamp)",
+        "event UserUpdated(bytes32 indexed userId, string email, string country, uint256 timestamp)",
+        "event UserDeactivated(bytes32 indexed userId, uint256 timestamp)",
+        "event UserReactivated(bytes32 indexed userId, uint256 timestamp)",
+        "event UserLoggedIn(address indexed wallet, string email, uint256 timestamp)",
+        "event UserLoggedOut(address indexed wallet, string email, uint256 timestamp)",
+        "event AccountCreatorAdded(address indexed creator, uint256 timestamp)",
+        "event AccountCreatorRemoved(address indexed creator, uint256 timestamp)",
+        "event LoginAttempt(address indexed wallet, bool success, uint256 timestamp)",
+        "event AccountLocked(address indexed wallet, uint256 timestamp)",
+        "event AccountUnlocked(bytes32 indexed userId, uint256 timestamp)",
+        "event PasswordChanged(address indexed wallet, uint256 timestamp)",
 
-        // Read functions
-        "function users(address) view returns (uint256 userId, string email, string country, string phoneHash, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata)",
-        "function isRegistered(address) view returns (bool)",
-        "function getUserInfo(address) view returns (tuple(uint256 userId, string email, string country, string phoneHash, bool isActive, uint256 registrationDate, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
-        "function getUserLimits(address) view returns (uint256 dailyLimit, uint256 monthlyLimit)",
+        // ========== READ FUNCTIONS - User Info ==========
+        "function users(bytes32) view returns (bytes32 userId, string email, string country, string phoneHash, address walletAddress, bool isActive, uint256 createdAt, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata)",
+        "function getUserInfo(bytes32 userId) view returns (tuple(bytes32 userId, string email, string country, string phoneHash, address walletAddress, bool isActive, uint256 createdAt, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
+        "function getUserInfoByWallet(address wallet) view returns (tuple(bytes32 userId, string email, string country, string phoneHash, address walletAddress, bool isActive, uint256 createdAt, uint256 lastLoginDate, uint256 failedLoginAttempts, string metadata))",
+
+        // ========== READ FUNCTIONS - Mappings ==========
+        "function userExists(bytes32) view returns (bool)",
+        "function walletToUserId(address) view returns (bytes32)",
+        "function isWalletLinked(address) view returns (bool)",
+        "function emailExists(string) view returns (bool)",
+        "function phoneExists(string) view returns (bool)",
+        "function accountCreators(address) view returns (bool)",
+
+        // ========== READ FUNCTIONS - Session ==========
+        "function activeSessions(address) view returns (bool isActive, uint256 loginTime, uint256 lastActivity, string email)",
+        "function isUserLoggedIn(address wallet) view returns (bool)",
+        "function getSession(address wallet) view returns (tuple(bool isActive, uint256 loginTime, uint256 lastActivity, string email))",
+
+        // ========== READ FUNCTIONS - Lists ==========
         "function getTotalUsers() view returns (uint256)",
-        "function getUsers(uint256 offset, uint256 limit)  external view returns (address[] memory)",
-        "function canTransfer(address userAddress, uint256 amount) view returns (bool)",
-        "function getUserDailyLimit(address) view returns (uint256)",
-        "function getUserMonthlyLimit(address) view returns (uint256)",
-        "function isAccountCreator(address) view returns (bool)",
+        "function getUserIds(uint256 offset, uint256 limit) view returns (bytes32[])",
+        "function isAccountCreator(address addr) view returns (bool)",
 
-        // Write functions
-        "function registerUser(string email, string country, string phoneHash, string metadata)",
-        "function createUserFor(address userAddress, string email, string country, string phoneHash, string metadata)",
+        // ========== WRITE FUNCTIONS - Account Creator ==========
+        "function createUserFor(string email, string country, string phoneHash, string password, string metadata) returns (bytes32)",
+
+        // ========== WRITE FUNCTIONS - User ==========
+        "function linkWalletToAccount(string email, string password)",
+        "function login(string email, string password) returns (bool)",
+        "function logout() returns (bool)",
+        "function changePassword(string email, string oldPassword, string newPassword) returns (bool)",
         "function updateUserInfo(string email, string country, string metadata)",
-        "function deactivateUser(address userAddress)",
-        "function reactivateUser(address userAddress)",
-        "function setDefaultLimits(uint256 dailyLimit, uint256 monthlyLimit)",
-        "function setCustomLimits(address userAddress, uint256 dailyLimit, uint256 monthlyLimit)",
+
+        // ========== WRITE FUNCTIONS - Admin ==========
+        "function deactivateUser(bytes32 userId)",
+        "function reactivateUser(bytes32 userId)",
+        "function unlockAccount(bytes32 userId)",
         "function setAccountCreator(address creator, bool enabled)",
-        "function recordLoginAttempt(bool success)",
-        "function unlockAccount(address userAddress)",
-        "function setTransferContract(address transferContract)",
         "function pause()",
         "function unpause()"
     ],

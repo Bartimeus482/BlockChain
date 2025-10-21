@@ -18,11 +18,11 @@ import { QuoteDirection, QuoteStatus } from './enums';
 @Index(['status'])
 @Index(['expiresAt'])
 export class Quote {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.quotes)
   @JoinColumn({ name: 'user_id' })

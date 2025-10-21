@@ -1,6 +1,5 @@
-import {CreateUserForDto, CustomLimitsDto, RegisterUserDto, SetLimitsDto, UpdateUserDto,} from "../types/contrats";
-import {BlockchainService} from "./BlockchainService";
-import {ethers} from "ethers";
+import {CreateUserForDto, UpdateUserDto, LinkWalletDto, LoginDto, ChangePasswordDto} from "../types/contrats";
+import { ethers } from "ethers";
 import {
     ABIS,
     CONFIG,
@@ -19,14 +18,13 @@ export class UserManagerService {
         const provider = getProvider();
         const adminWallet = getAdminWallet();
         const accountCreatorWallet = getAccountCreatorWallet();
-         verifyContractDeployment();
+        verifyContractDeployment();
+
         this.contract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
             provider
         );
-
-        //console.log("contract", this.contract);
 
         this.adminContract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
@@ -34,112 +32,234 @@ export class UserManagerService {
             adminWallet
         );
 
-        //console.log("adminContract", this.adminContract);
         this.accountCreatorContract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
             accountCreatorWallet
         );
-
-        //console.log("accountCreatorContract", this.accountCreatorContract);
     }
 
-    async getUserInfo(userAddress: string) {
-        const user = await this.contract.getUserInfo(userAddress);
+    // ========== READ FUNCTIONS ==========
+
+    /**
+     * Récupère les informations d'un utilisateur par son ID
+     */
+    async getUserInfo(userId: string) {
+        const user = await this.contract.getUserInfo(userId);
         return {
             userId: user.userId,
             email: user.email,
             country: user.country,
             phoneHash: user.phoneHash,
+            walletAddress: user.walletAddress,
             isActive: user.isActive,
-            registrationDate: user.registrationDate,
+            createdAt: user.createdAt,
             lastLoginDate: user.lastLoginDate,
             failedLoginAttempts: user.failedLoginAttempts,
             metadata: user.metadata
         };
     }
 
-    async isRegistered(userAddress: string): Promise<boolean> {
-        return await this.contract.isRegistered(userAddress);
-    }
-
-    async getUserLimits(userAddress: string) {
-        const limits = await this.contract.getUserLimits(userAddress);
+    /**
+     * Récupère les informations d'un utilisateur par son wallet
+     */
+    async getUserInfoByWallet(walletAddress: string) {
+        const user = await this.contract.getUserInfoByWallet(walletAddress);
         return {
-            dailyLimit: limits.dailyLimit,
-            monthlyLimit: limits.monthlyLimit
+            userId: user.userId,
+            email: user.email,
+            country: user.country,
+            phoneHash: user.phoneHash,
+            walletAddress: user.walletAddress,
+            isActive: user.isActive,
+            createdAt: user.createdAt,
+            lastLoginDate: user.lastLoginDate,
+            failedLoginAttempts: user.failedLoginAttempts,
+            metadata: user.metadata
         };
     }
 
+    /**
+     * Vérifie si un wallet est lié à un utilisateur
+     */
+    async isWalletLinked(walletAddress: string): Promise<boolean> {
+        return await this.contract.isWalletLinked(walletAddress);
+    }
+
+    /**
+     * Vérifie si un utilisateur existe par son ID
+     */
+    async userExists(userId: string): Promise<boolean> {
+        return await this.contract.userExists(userId);
+    }
+
+    /**
+     * Vérifie si un email existe déjà
+     */
+    async emailExists(email: string): Promise<boolean> {
+        return await this.contract.emailExists(email);
+    }
+
+    /**
+     * Vérifie si un téléphone existe déjà
+     */
+    async phoneExists(phoneHash: string): Promise<boolean> {
+        return await this.contract.phoneExists(phoneHash);
+    }
+
+    /**
+     * Récupère l'ID utilisateur à partir d'un wallet
+     */
+    async getWalletToUserId(walletAddress: string): Promise<string> {
+        return await this.contract.walletToUserId(walletAddress);
+    }
+
+    /**
+     * Vérifie si un utilisateur est connecté
+     */
+    async isUserLoggedIn(walletAddress: string): Promise<boolean> {
+        return await this.contract.isUserLoggedIn(walletAddress);
+    }
+
+    /**
+     * Récupère les informations de session
+     */
+    async getSession(walletAddress: string) {
+        const session = await this.contract.getSession(walletAddress);
+        return {
+            isActive: session.isActive,
+            loginTime: session.loginTime,
+            lastActivity: session.lastActivity,
+            email: session.email
+        };
+    }
+
+    /**
+     * Récupère le nombre total d'utilisateurs
+     */
     async getTotalUsers(): Promise<bigint> {
         try {
             return await this.contract.getTotalUsers();
         } catch (error: any) {
             console.error('Error in getTotalUsers:', error);
-
             if (error.code === 'BAD_DATA' || error.message.includes('could not decode')) {
                 console.warn('Contract returned empty data for getTotalUsers, returning 0');
                 return 0n;
             }
-
             throw new Error(`Failed to get total users: ${error.message}`);
         }
     }
 
-    async getUsers(offset: number = 0, limit: number = 100): Promise<string[]> {
-        return await this.contract.getUsers(offset, limit);
+    /**
+     * Récupère une liste d'IDs utilisateurs avec pagination
+     */
+    async getUserIds(offset: number = 0, limit: number = 100): Promise<string[]> {
+        return await this.contract.getUserIds(offset, limit);
     }
 
-    async canTransfer(userAddress: string, amount: string): Promise<boolean> {
-        const amountWei = ethers.parseEther(amount);
-        return await this.contract.canTransfer(userAddress, amountWei);
-    }
-
-    async getUserDailyLimit(userAddress: string): Promise<bigint> {
-        return await this.contract.getUserDailyLimit(userAddress);
-    }
-
-    async getUserMonthlyLimit(userAddress: string): Promise<bigint> {
-        return await this.contract.getUserMonthlyLimit(userAddress);
-    }
-
+    /**
+     * Vérifie si une adresse est un créateur de compte autorisé
+     */
     async isAccountCreator(address: string): Promise<boolean> {
         return await this.contract.isAccountCreator(address);
     }
 
-    // ========== WRITE FUNCTIONS (USER) ==========
-    // async registerUser(request: RegisterUserRequest): Promise<ApiResponse<TransactionResult>> {
-    //     try {
-    //         const result = await this.blockchain.executeTransaction(
-    //             this.blockchain.userManager,
-    //             "createUserFor",
-    //             [request.address, request.email, request.country, request.phoneHash, request.metadata || '{}']
-    //         );
-    //
-    //         return {success: true, data: result, timestamp: Date.now()};
-    //     } catch (error: any) {
-    //         return {success: false, error: error.message, timestamp: Date.now()};
-    //     }
-    // }
+    // ========== WRITE FUNCTIONS (ACCOUNT CREATOR) ==========
 
-    async registerUser(userWallet: ethers.Wallet, data: RegisterUserDto): Promise<ethers.ContractTransactionResponse> {
+    /**
+     * Crée un utilisateur sans wallet (par un account creator)
+     */
+    async createUserFor(data: CreateUserForDto): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.accountCreatorContract.createUserFor(
+            data.email,
+            data.country,
+            data.phoneHash,
+            data.password,
+            data.metadata || ''
+        );
+        return tx;
+    }
+
+    // ========== WRITE FUNCTIONS (USER WITH WALLET) ==========
+
+    /**
+     * Lie un wallet à un compte utilisateur existant
+     */
+    async linkWalletToAccount(
+        userWallet: ethers.Wallet,
+        data: LinkWalletDto
+    ): Promise<ethers.ContractTransactionResponse> {
         const userContract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
             userWallet
         );
 
-        const tx = await userContract.registerUser(
+        const tx = await userContract.linkWalletToAccount(
             data.email,
-            data.country,
-            data.phoneHash,
-            data.metadata || ''
+            data.password
         );
-
         return tx;
     }
 
-    async updateUserInfo(userWallet: ethers.Wallet, data: UpdateUserDto): Promise<ethers.ContractTransactionResponse> {
+    /**
+     * Connecte un utilisateur avec email et mot de passe
+     */
+    async login(userWallet: ethers.Wallet, data: LoginDto): Promise<ethers.ContractTransactionResponse> {
+        const userContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            userWallet
+        );
+
+        const tx = await userContract.login(
+            data.email,
+            data.password
+        );
+        return tx;
+    }
+
+    /**
+     * Déconnecte l'utilisateur actuel
+     */
+    async logout(
+        userWallet: ethers.Wallet
+    ): Promise<ethers.ContractTransactionResponse> {
+        const userContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            userWallet
+        );
+
+        const tx = await userContract.logout();
+        return tx;
+    }
+
+    /**
+     * Change le mot de passe de l'utilisateur connecté
+     */
+    async changePassword(userWallet: ethers.Wallet,email:string,data: ChangePasswordDto): Promise<ethers.ContractTransactionResponse> {
+        const userContract = new ethers.Contract(
+            CONFIG.USER_MANAGER_ADDRESS,
+            ABIS.UserManager,
+            userWallet
+        );
+
+        const tx = await userContract.changePassword(
+            email,
+            data.oldPassword,
+            data.newPassword
+        );
+        return tx;
+    }
+
+    /**
+     * Met à jour les informations de l'utilisateur
+     */
+    async updateUserInfo(
+        userWallet: ethers.Wallet,
+        data: UpdateUserDto
+    ): Promise<ethers.ContractTransactionResponse> {
         const userContract = new ethers.Contract(
             CONFIG.USER_MANAGER_ADDRESS,
             ABIS.UserManager,
@@ -151,73 +271,38 @@ export class UserManagerService {
             data.country,
             data.metadata || ''
         );
-
-        return tx;
-    }
-
-    async recordLoginAttempt(userWallet: ethers.Wallet, success: boolean): Promise<ethers.ContractTransactionResponse> {
-        const userContract = new ethers.Contract(
-            CONFIG.USER_MANAGER_ADDRESS,
-            ABIS.UserManager,
-            userWallet
-        );
-
-        const tx = await userContract.recordLoginAttempt(success);
-        return tx;
-    }
-
-    async createUserFor(data: CreateUserForDto): Promise<ethers.ContractTransactionResponse> {
-        const tx = await this.accountCreatorContract.createUserFor(
-            data.userAddress,
-            data.email,
-            data.country,
-            data.phoneHash,
-            data.metadata || ''
-        );
-
         return tx;
     }
 
     // ========== WRITE FUNCTIONS (ADMIN) ==========
 
-    async deactivateUser(
-        userAddress: string
-    ): Promise<ethers.ContractTransactionResponse> {
-        const tx = await this.adminContract.deactivateUser(userAddress);
+    /**
+     * Désactive un utilisateur
+     */
+    async deactivateUser(userId: string): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.deactivateUser(userId);
         return tx;
     }
 
-    async reactivateUser(
-        userAddress: string
-    ): Promise<ethers.ContractTransactionResponse> {
-        const tx = await this.adminContract.reactivateUser(userAddress);
+    /**
+     * Réactive un utilisateur
+     */
+    async reactivateUser(userId: string): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.reactivateUser(userId);
         return tx;
     }
 
-    async setDefaultLimits(
-        data: SetLimitsDto
-    ): Promise<ethers.ContractTransactionResponse> {
-        const dailyLimit = ethers.parseEther(data.dailyLimit);
-        const monthlyLimit = ethers.parseEther(data.monthlyLimit);
-
-        const tx = await this.adminContract.setDefaultLimits(dailyLimit, monthlyLimit);
+    /**
+     * Déverrouille un compte bloqué
+     */
+    async unlockAccount(userId: string): Promise<ethers.ContractTransactionResponse> {
+        const tx = await this.adminContract.unlockAccount(userId);
         return tx;
     }
 
-    async setCustomLimits(
-        data: CustomLimitsDto
-    ): Promise<ethers.ContractTransactionResponse> {
-        const dailyLimit = ethers.parseEther(data.dailyLimit);
-        const monthlyLimit = ethers.parseEther(data.monthlyLimit);
-
-        const tx = await this.adminContract.setCustomLimits(
-            data.userAddress,
-            dailyLimit,
-            monthlyLimit
-        );
-        return tx;
-    }
-
+    /**
+     * Définit ou révoque les droits de créateur de compte
+     */
     async setAccountCreator(
         creatorAddress: string,
         enabled: boolean
@@ -226,25 +311,17 @@ export class UserManagerService {
         return tx;
     }
 
-    async unlockAccount(
-        userAddress: string
-    ): Promise<ethers.ContractTransactionResponse> {
-        const tx = await this.adminContract.unlockAccount(userAddress);
-        return tx;
-    }
-
-    async setTransferContract(
-        transferContractAddress: string
-    ): Promise<ethers.ContractTransactionResponse> {
-        const tx = await this.adminContract.setTransferContract(transferContractAddress);
-        return tx;
-    }
-
+    /**
+     * Met le contrat en pause
+     */
     async pause(): Promise<ethers.ContractTransactionResponse> {
         const tx = await this.adminContract.pause();
         return tx;
     }
 
+    /**
+     * Réactive le contrat
+     */
     async unpause(): Promise<ethers.ContractTransactionResponse> {
         const tx = await this.adminContract.unpause();
         return tx;
@@ -252,22 +329,63 @@ export class UserManagerService {
 
     // ========== UTILITY FUNCTIONS ==========
 
+    /**
+     * Attend la confirmation d'une transaction
+     */
     async waitForTransaction(tx: ethers.ContractTransactionResponse) {
         const receipt = await tx.wait();
         return receipt;
     }
 
+    /**
+     * Convertit wei en ether
+     */
     formatEther(value: bigint): string {
         return ethers.formatEther(value);
     }
 
+    /**
+     * Convertit ether en wei
+     */
     parseEther(value: string): bigint {
         return ethers.parseEther(value);
     }
 
+    /**
+     * Convertit un timestamp en date lisible
+     */
+    formatTimestamp(timestamp: bigint): string {
+        return new Date(Number(timestamp) * 1000).toLocaleString();
+    }
 
-    private async hashPassword(password: string): Promise<string> {
-        const bcrypt = require('bcryptjs');
-        return await bcrypt.hash(password, 10);
+    /**
+     * Vérifie si un mot de passe respecte les critères minimaux
+     */
+    validatePassword(password: string): { valid: boolean; message?: string } {
+        if (password.length < 8) {
+            return { valid: false, message: 'Le mot de passe doit contenir au moins 8 caractères' };
+        }
+        return { valid: true };
+    }
+
+    /**
+     * Vérifie si un email est valide
+     */
+    validateEmail(email: string): { valid: boolean; message?: string } {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            return { valid: false, message: 'Format d\'email invalide' };
+        }
+        return { valid: true };
+    }
+
+    /**
+     * Vérifie si un code pays est valide (2 lettres)
+     */
+    validateCountryCode(country: string): { valid: boolean; message?: string } {
+        if (country.length !== 2) {
+            return { valid: false, message: 'Le code pays doit contenir exactement 2 lettres' };
+        }
+        return { valid: true };
     }
 }

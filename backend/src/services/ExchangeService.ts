@@ -1,4 +1,4 @@
-import { ApiResponse, ConvertRequest, SetExchangeRateRequest, TransactionResult } from "../types/contrats";
+/*import { ApiResponse, ConvertRequest, SetExchangeRateRequest, TransactionResult } from "../types/contrats";
 import { BlockchainService } from "./BlockchainService";
 
 export class ExchangeService {
@@ -77,4 +77,4 @@ export class ExchangeService {
       };
     }
   }
-}
+}*/
