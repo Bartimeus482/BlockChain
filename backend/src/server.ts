@@ -7,6 +7,8 @@ import app from './app';
 import { authRouter } from './routes/auth.route';
 import { Wallet } from "ethers";
 import {userRouter} from "./routes/user.route";
+import { exchangeRouter } from './routes/exchange.routes';
+
 dotenv.config();
 
 const PORT = process.env.PORT || 3001;
@@ -24,7 +26,9 @@ app.use(express.json({ limit: '10mb' }));
 
 // Routes business principales
 app.use('/api/auth', authRouter);
-app.use('/api/users', userRouter)
+app.use('/api/users', userRouter);
+app.use('/api/exchange', exchangeRouter);
+
 
 // Fonction de démarrage du serveur
 const startServer = async () => {
