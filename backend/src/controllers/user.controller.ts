@@ -23,16 +23,6 @@ export class UserController {
         return ethers.keccak256(ethers.toUtf8Bytes(password));
     }
 
-    /*
-    private verifyCredentials(email: string, password: string): boolean {
-        const user = usersDB.get(email.toLowerCase());
-        if (!user) return false;
-
-        const passwordHash = this.hashPassword(password);
-        return user.passwordHash === passwordHash;
-    }*/
-
-
     private generateToken(email: string, userId: number): string {
         return jwt.sign(
             { email, userId },
@@ -41,196 +31,6 @@ export class UserController {
         );
     }
 
-    getUserInfo = async (req: Request, res: Response) => {
-        try {
-            const { userId } = req.params;
-
-            if (!userId || userId === '0x0000000000000000000000000000000000000000000000000000000000000000') {
-                return res.status(400).json({ error: 'Invalid userId format' });
-            }
-
-            const userExists = await this.userManagerService.userExists(userId);
-            if (!userExists) {
-                return res.status(404).json({ error: 'User not found' });
-            }
-
-            const user = await this.userManagerService.getUserInfo(userId);
-
-            res.json({
-                success: true,
-                data: {
-                    userId: user.userId,
-                    email: user.email,
-                    country: user.country,
-                    phoneHash: user.phoneHash,
-                    walletAddress: user.walletAddress,
-                    isActive: user.isActive,
-                    createdAt: user.createdAt.toString(),
-                    lastLoginDate: user.lastLoginDate.toString(),
-                    failedLoginAttempts: user.failedLoginAttempts.toString(),
-                    metadata: user.metadata
-                }
-            });
-        } catch (error: any) {
-            res.status(500).json({
-                success: false,
-                error: error.message
-            });
-        }
-    };
-
-    /**
-     * Récupère les informations d'un utilisateur par son wallet
-     */
-    getUserInfoByWallet = async (req: Request, res: Response) => {
-        try {
-            const { address } = req.params;
-
-            if (!ethers.isAddress(address)) {
-                return res.status(400).json({ error: 'Invalid wallet address format' });
-            }
-
-            const isLinked = await this.userManagerService.isWalletLinked(address);
-            if (!isLinked) {
-                return res.status(404).json({ error: 'Wallet not linked to any user' });
-            }
-
-            const user = await this.userManagerService.getUserInfoByWallet(address);
-
-            res.json({
-                success: true,
-                data: {
-                    userId: user.userId,
-                    email: user.email,
-                    country: user.country,
-                    phoneHash: user.phoneHash,
-                    walletAddress: user.walletAddress,
-                    isActive: user.isActive,
-                    createdAt: user.createdAt.toString(),
-                    lastLoginDate: user.lastLoginDate.toString(),
-                    failedLoginAttempts: user.failedLoginAttempts.toString(),
-                    metadata: user.metadata
-                }
-            });
-        } catch (error: any) {
-            res.status(500).json({
-                success: false,
-                error: error.message
-            });
-        }
-    };
-
-    /**
-     * Vérifie si un wallet est lié à un utilisateur
-     */
-    checkWalletLinked = async (req: Request, res: Response) => {
-        try {
-            const { address } = req.params;
-
-            if (!ethers.isAddress(address)) {
-                return res.status(400).json({ error: 'Invalid address format' });
-            }
-
-            const isLinked = await this.userManagerService.isWalletLinked(address);
-
-            res.json({
-                success: true,
-                data: { isLinked }
-            });
-        } catch (error: any) {
-            res.status(500).json({
-                success: false,
-                error: error.message
-            });
-        }
-    };
-
-    /**
-     * Vérifie si un utilisateur est connecté
-     */
-    checkLoginStatus = async (req: Request, res: Response) => {
-        try {
-            const { address } = req.params;
-
-            if (!ethers.isAddress(address)) {
-                return res.status(400).json({ error: 'Invalid address format' });
-            }
-
-            const isLoggedIn = await this.userManagerService.isUserLoggedIn(address);
-
-            if (isLoggedIn) {
-                const session = await this.userManagerService.getSession(address);
-                return res.json({
-                    success: true,
-                    data: {
-                        isLoggedIn: true,
-                        session: {
-                            email: session.email,
-                            loginTime: session.loginTime.toString(),
-                            lastActivity: session.lastActivity.toString()
-                        }
-                    }
-                });
-            }
-
-            res.json({
-                success: true,
-                data: { isLoggedIn: false }
-            });
-        } catch (error: any) {
-            res.status(500).json({
-                success: false,
-                error: error.message
-            });
-        }
-    };
-
-    /**
-     * Récupère tous les utilisateurs avec pagination
-     */
-    getAllUsers = async (req: Request, res: Response) => {
-        try {
-            const offset = parseInt(req.query.offset as string) || 0;
-            const limit = parseInt(req.query.limit as string) || 100;
-
-            const totalUsers = await this.userManagerService.getTotalUsers();
-
-            if (totalUsers === 0n || offset >= Number(totalUsers)) {
-                return res.json({
-                    success: true,
-                    data: {
-                        total: "0",
-                        offset,
-                        limit,
-                        userIds: []
-                    }
-                });
-            }
-
-            const userIds = await this.userManagerService.getUserIds(offset, limit);
-
-            res.json({
-                success: true,
-                data: {
-                    total: totalUsers.toString(),
-                    offset,
-                    limit,
-                    userIds
-                }
-            });
-        } catch (error: any) {
-            res.status(500).json({
-                success: false,
-                error: error.message
-            });
-        }
-    };
-
-    // ========== WRITE ENDPOINTS (ACCOUNT CREATOR) ==========
-
-    /**
-     * Crée un utilisateur sans wallet
-     */
     createUserFor = async (req: Request, res: Response) => {
         const queryRunner = AppDataSource.createQueryRunner();
         await queryRunner.connect();
@@ -273,6 +73,8 @@ export class UserController {
 
             const receipt = await this.userManagerService.waitForTransaction(tx);
 
+            console.log("receipt", receipt);
+
             let userId = null;
             if (receipt?.logs) {
                 for (const log of receipt.logs) {
@@ -288,11 +90,11 @@ export class UserController {
             }
 
             const user = queryRunner.manager.create(User, {
-                userId: userId,
+                blockchainUserId: userId,
                 email: email.toLowerCase(),
                 country: country,
                 phoneHash: phoneHash,
-                passwordHash: passwordHash, // Hash bcrypt pour la DB
+                passwordHash: passwordHash,
                 metadata: metadata || '',
                 walletLinked: false,
                 isActive: true,
@@ -319,39 +121,33 @@ export class UserController {
             });
         }
     };
-
-    // ========== WRITE ENDPOINTS (USER WITH WALLET) ==========
-
-    /**
-     * Lie un wallet à un compte utilisateur
-     */
-    linkWallet = async (req: Request, res: Response) => {
+    getAllUsers = async (req: Request, res: Response) => {
         try {
-            const { privateKey, email, password } = req.body;
+            const offset = parseInt(req.query.offset as string) || 0;
+            const limit = parseInt(req.query.limit as string) || 100;
 
-            if (!privateKey || !email || !password) {
-                return res.status(400).json({
-                    error: 'Missing required fields: privateKey, email, password'
+            const Users = await this.userRepository.find()
+
+            if (Users.length === 0) {
+                return res.json({
+                    success: true,
+                    data: {
+                        total: 0,
+                        offset,
+                        limit,
+                        users: Users
+                    }
                 });
             }
 
-            const provider = getProvider();
-            const userWallet = new ethers.Wallet(privateKey, provider);
-
-            const tx = await this.userManagerService.linkWalletToAccount(userWallet, {
-                email,
-                password
-            });
-
-            const receipt = await this.userManagerService.waitForTransaction(tx);
 
             res.json({
                 success: true,
                 data: {
-                    transactionHash: receipt?.hash,
-                    blockNumber: receipt?.blockNumber,
-                    walletAddress: userWallet.address,
-                    message: 'Wallet linked successfully'
+                    total: Users.length,
+                    offset,
+                    limit,
+                    users: Users
                 }
             });
         } catch (error: any) {
@@ -361,10 +157,35 @@ export class UserController {
             });
         }
     };
+    getUserById = async (req: Request, res: Response) => {
+        try {
+            const { userId } = req.params;
 
-    /**
-     * Connecte un utilisateur
-     */
+            if (!userId) {
+                return res.status(400).json({ error: 'Invalid userId format' });
+            }
+
+            const user = await this.userRepository.findOne({
+                where: { id: parseInt(userId) },
+                relations: ['wallets'],
+            });
+
+            if (!user) {
+                return res.status(404).json({ error: 'User not found' });
+            }
+
+            res.json({
+                success: true,
+                user: user
+            });
+
+        } catch (error: any) {
+            res.status(500).json({
+                success: false,
+                error: error.message
+            });
+        }
+    };
     login = async (req: Request, res: Response) => {
         try {
             const {email, password } = req.body;
@@ -375,9 +196,6 @@ export class UserController {
                     error: 'Missing required fields: privateKey, email, password'
                 });
             }
-
-            //const provider = getProvider();
-            //const userWallet = new ethers.Wallet(CONFIG.PRIVATE_KEY, provider);
 
             const data : LoginDto = {
                 email,
@@ -393,9 +211,6 @@ export class UserController {
             }
 
             const token = this.generateToken(email, user.id);
-            //const tx = await this.userManagerService.login(userWallet, data);
-
-            //const receipt = await this.userManagerService.waitForTransaction(tx);
 
             res.json({
                 success: true,
@@ -414,10 +229,6 @@ export class UserController {
             });
         }
     };
-
-    /**
-     * Déconnecte un utilisateur
-     */
     logout = async (req: Request, res: Response) => {
         try {
             const authHeader = req.headers.authorization;
@@ -456,12 +267,6 @@ export class UserController {
             });
         }
     };
-
-
-    /**
-     * Change le mot de passe d'un utilisateur
-     * Nécessite un JWT token valide
-     */
     changePassword = async (req: Request, res: Response) => {
         try {
             const { oldPassword, newPassword } = req.body;
@@ -538,46 +343,14 @@ export class UserController {
             user.updatedAt = new Date();
             await this.userRepository.save(user);
 
-            // Optionnel : Mettre à jour sur la blockchain si le wallet est lié
-            try {
-                //const provider = getProvider();
-                //const userWallet = new ethers.Wallet(CONFIG.PRIVATE_KEY, provider);
+            return res.json({
+                success: true,
+                data: {
+                    message: 'Password changed successfully',
+                    updatedInDatabase: true,
+                }
+            });
 
-                const userWallet =  getAdminWallet();
-                const tx = await this.userManagerService.changePassword(userWallet,
-                    user.email,{
-                    oldPassword,
-                    newPassword
-                });
-
-                const receipt = await this.userManagerService.waitForTransaction(tx);
-
-                console.log('✅ Password updated on blockchain:', receipt?.hash);
-
-                return res.json({
-                    success: true,
-                    data: {
-                        message: 'Password changed successfully',
-                        updatedInDatabase: true,
-                        updatedOnBlockchain: true,
-                        transactionHash: receipt?.hash,
-                        blockNumber: receipt?.blockNumber
-                    }
-                });
-            } catch (blockchainError: any) {
-                console.error('⚠️ Blockchain update failed, but DB updated:', blockchainError);
-
-                // DB est déjà mise à jour, juste avertir
-                return res.json({
-                    success: true,
-                    data: {
-                        message: 'Password changed successfully in database',
-                        updatedInDatabase: true,
-                        updatedOnBlockchain: false,
-                        warning: 'Blockchain update failed but password was changed in database'
-                    }
-                });
-            }
         } catch (error: any) {
             console.error('Change password error:', error);
             res.status(500).json({
@@ -586,6 +359,124 @@ export class UserController {
             });
         }
     };
+
+
+    checkWalletLinked = async (req: Request, res: Response) => {
+        try {
+            const { address } = req.params;
+
+            if (!ethers.isAddress(address)) {
+                return res.status(400).json({ error: 'Invalid address format' });
+            }
+
+            const isLinked = await this.userManagerService.isWalletLinked(address);
+
+            res.json({
+                success: true,
+                data: { isLinked }
+            });
+        } catch (error: any) {
+            res.status(500).json({
+                success: false,
+                error: error.message
+            });
+        }
+    };
+
+    /**
+     * Vérifie si un utilisateur est connecté
+     */
+    checkLoginStatus = async (req: Request, res: Response) => {
+        try {
+            const { address } = req.params;
+
+            if (!ethers.isAddress(address)) {
+                return res.status(400).json({ error: 'Invalid address format' });
+            }
+
+            const isLoggedIn = await this.userManagerService.isUserLoggedIn(address);
+
+            if (isLoggedIn) {
+                const session = await this.userManagerService.getSession(address);
+                return res.json({
+                    success: true,
+                    data: {
+                        isLoggedIn: true,
+                        session: {
+                            email: session.email,
+                            loginTime: session.loginTime.toString(),
+                            lastActivity: session.lastActivity.toString()
+                        }
+                    }
+                });
+            }
+
+            res.json({
+                success: true,
+                data: { isLoggedIn: false }
+            });
+        } catch (error: any) {
+            res.status(500).json({
+                success: false,
+                error: error.message
+            });
+        }
+    };
+
+
+
+    // ========== WRITE ENDPOINTS (ACCOUNT CREATOR) ==========
+
+
+
+    // ========== WRITE ENDPOINTS (USER WITH WALLET) ==========
+
+    /**
+     * Lie un wallet à un compte utilisateur
+     */
+    linkWallet = async (req: Request, res: Response) => {
+        try {
+            const { privateKey, email, password } = req.body;
+
+            if (!privateKey || !email || !password) {
+                return res.status(400).json({
+                    error: 'Missing required fields: privateKey, email, password'
+                });
+            }
+
+            const provider = getProvider();
+            const userWallet = new ethers.Wallet(privateKey, provider);
+
+            const tx = await this.userManagerService.linkWalletToAccount(userWallet, {
+                email,
+                password
+            });
+
+            const receipt = await this.userManagerService.waitForTransaction(tx);
+
+            res.json({
+                success: true,
+                data: {
+                    transactionHash: receipt?.hash,
+                    blockNumber: receipt?.blockNumber,
+                    walletAddress: userWallet.address,
+                    message: 'Wallet linked successfully'
+                }
+            });
+        } catch (error: any) {
+            res.status(500).json({
+                success: false,
+                error: error.message
+            });
+        }
+    };
+
+
+
+
+
+
+
 
     /**
      * Met à jour les informations utilisateur

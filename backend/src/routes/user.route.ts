@@ -7,21 +7,8 @@ const userController = new UserController();
 
 /**
  * @swagger
- * components:
- *   securitySchemes:
- *     BearerAuth:
- *       type: http
- *       scheme: bearer
- *       bearerFormat: JWT
- *       description: JWT token obtenu lors du login
- */
-
-/**
- * @swagger
  * /api/users/id/{userId}:
  *   get:
- *     tags:
- *       - UserManager - Read
  *     summary: Récupérer les informations d'un utilisateur par son userId
  *     description: Récupère les informations complètes d'un utilisateur à partir de son identifiant unique (bytes32)
  *     operationId: getUserInfoById
@@ -32,7 +19,7 @@ const userController = new UserController();
  *         description: L'identifiant unique de l'utilisateur (bytes32)
  *         schema:
  *           type: string
- *           example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+ *           example: "1"
  *     responses:
  *       '200':
  *         description: Informations utilisateur récupérées avec succès
@@ -74,104 +61,11 @@ const userController = new UserController();
  *       '500':
  *         description: Erreur serveur
  */
-router.get('/id/:userId', userController.getUserInfo);
-
-/**
- * @swagger
- * /api/users/wallet/{address}:
- *   get:
- *     tags:
- *       - UserManager - Read
- *     summary: Récupérer les informations d'un utilisateur par son wallet
- *     description: Récupère les informations complètes d'un utilisateur à partir de son adresse de wallet
- *     operationId: getUserInfoByWallet
- *     parameters:
- *       - name: address
- *         in: path
- *         required: true
- *         description: L'adresse Ethereum du wallet
- *         schema:
- *           type: string
- *           example: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
- *     responses:
- *       '200':
- *         description: Informations utilisateur récupérées avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: object
- *                   properties:
- *                     userId:
- *                       type: string
- *                     email:
- *                       type: string
- *                     country:
- *                       type: string
- *                     walletAddress:
- *                       type: string
- *                     isActive:
- *                       type: boolean
- *       '400':
- *         description: Adresse invalide
- *       '404':
- *         description: Wallet non lié à un utilisateur
- *       '500':
- *         description: Erreur serveur
- */
-router.get('/wallet/:address', userController.getUserInfoByWallet);
-
-/**
- * @swagger
- * /api/users/wallet/{address}/linked:
- *   get:
- *     tags:
- *       - UserManager - Read
- *     summary: Vérifier si un wallet est lié à un utilisateur
- *     description: Vérifie si une adresse de wallet est déjà liée à un compte utilisateur
- *     operationId: checkWalletLinked
- *     parameters:
- *       - name: address
- *         in: path
- *         required: true
- *         description: L'adresse Ethereum du wallet à vérifier
- *         schema:
- *           type: string
- *           example: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
- *     responses:
- *       '200':
- *         description: Vérification effectuée avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 data:
- *                   type: object
- *                   properties:
- *                     isLinked:
- *                       type: boolean
- *                       example: true
- *       '400':
- *         description: Format d'adresse invalide
- *       '500':
- *         description: Erreur serveur
- */
-router.get('/wallet/:address/linked', userController.checkWalletLinked);
-
+router.get('/id/:userId', userController.getUserById);
 /**
  * @swagger
  * /api/users/wallet/{address}/login-status:
  *   get:
- *     tags:
- *       - UserManager - Read
  *     summary: Vérifier le statut de connexion d'un utilisateur
  *     description: Vérifie si un utilisateur est connecté et récupère les informations de sa session active
  *     operationId: checkLoginStatus
@@ -220,13 +114,10 @@ router.get('/wallet/:address/linked', userController.checkWalletLinked);
  *         description: Erreur serveur
  */
 router.get('/wallet/:address/login-status', userController.checkLoginStatus);
-
 /**
  * @swagger
  * /api/users:
  *   get:
- *     tags:
- *       - UserManager - Read
  *     summary: Récupérer tous les utilisateurs avec pagination
  *     description: Récupère une liste paginée de tous les identifiants utilisateurs (userIds)
  *     operationId: getAllUsers
@@ -278,17 +169,10 @@ router.get('/wallet/:address/login-status', userController.checkLoginStatus);
  *         description: Erreur serveur
  */
 router.get('/', userController.getAllUsers);
-
-// ============================================================================
-// WRITE ROUTES (ACCOUNT CREATOR)
-// ============================================================================
-
 /**
  * @swagger
  * /api/users/create:
  *   post:
- *     tags:
- *       - UserManager - Write (Account Creator)
  *     summary: Créer un utilisateur sans wallet
  *     description: |
  *       Crée un nouvel utilisateur sur la blockchain sans wallet associé.
@@ -364,84 +248,10 @@ router.get('/', userController.getAllUsers);
  *         description: Erreur blockchain
  */
 router.post('/create', userController.createUserFor);
-
-// ============================================================================
-// WRITE ROUTES (USER WITH WALLET)
-// ============================================================================
-
-/**
- * @swagger
- * /api/users/link-wallet:
- *   post:
- *     tags:
- *       - UserManager - Write (User)
- *     summary: Lier un wallet à un compte utilisateur
- *     description: |
- *       Permet à un utilisateur de lier son wallet à son compte créé précédemment.
- *       L'utilisateur doit fournir son email et mot de passe pour vérification.
- *     operationId: linkWallet
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - privateKey
- *               - email
- *               - password
- *             properties:
- *               privateKey:
- *                 type: string
- *                 description: Clé privée du wallet à lier
- *                 example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
- *               email:
- *                 type: string
- *                 format: email
- *                 description: Email du compte
- *                 example: "john.doe@example.com"
- *               password:
- *                 type: string
- *                 description: Mot de passe du compte
- *                 example: "SecurePass123!"
- *     responses:
- *       '200':
- *         description: Wallet lié avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: object
- *                   properties:
- *                     transactionHash:
- *                       type: string
- *                     blockNumber:
- *                       type: number
- *                     walletAddress:
- *                       type: string
- *                     message:
- *                       type: string
- *       '400':
- *         description: Données manquantes ou invalides
- *       '401':
- *         description: Identifiants incorrects
- *       '409':
- *         description: Wallet déjà lié
- *       '500':
- *         description: Erreur blockchain
- */
-router.post('/link-wallet', userController.linkWallet);
-
 /**
  * @swagger
  * /api/users/login:
  *   post:
- *     tags:
- *       - UserManager - Write (User)
  *     summary: Connexion d'un utilisateur
  *     description: |
  *       Authentifie un utilisateur avec son email et mot de passe.
@@ -502,13 +312,10 @@ router.post('/link-wallet', userController.linkWallet);
  *         description: Erreur blockchain
  */
 router.post('/login', userController.login);
-
 /**
  * @swagger
  * /api/users/logout:
  *   post:
- *     tags:
- *       - UserManager - Write (User)
  *     summary: Déconnexion d'un utilisateur
  *     description: Ferme la session active de l'utilisateur sur la blockchain
  *     operationId: logout
@@ -545,13 +352,10 @@ router.post('/login', userController.login);
  *         description: Erreur blockchain
  */
 router.post('/logout', userController.logout);
-
 /**
  * @swagger
  * /api/users/change-password:
  *   put:
- *     tags:
- *       - UserManager - Write (User)
  *     summary: Changer le mot de passe
  *     description: |
  *       Permet à un utilisateur authentifié de changer son mot de passe.
@@ -709,13 +513,10 @@ router.post('/logout', userController.logout);
  *                   example: "Internal server error"
  */
 router.put('/change-password', authMiddleware, userController.changePassword);
-
 /**
  * @swagger
- * /api/users/update-info:
+ * /api/users:
  *   put:
- *     tags:
- *       - UserManager - Write (User)
  *     summary: Mettre à jour les informations utilisateur
  *     description: |
  *       Permet à un utilisateur connecté de mettre à jour son email, pays et métadonnées.
@@ -777,18 +578,11 @@ router.put('/change-password', authMiddleware, userController.changePassword);
  *       '500':
  *         description: Erreur blockchain
  */
-router.put('/update-info', userController.updateUserInfo);
-
-// ============================================================================
-// ADMIN ROUTES
-// ============================================================================
-
+router.put('/', userController.updateUserInfo);
 /**
  * @swagger
  * /api/users/id/{userId}/deactivate:
  *   put:
- *     tags:
- *       - UserManager - Admin
  *     summary: Désactiver un utilisateur
  *     description: |
  *       Désactive le compte d'un utilisateur. L'utilisateur ne pourra plus se connecter
@@ -834,13 +628,10 @@ router.put('/update-info', userController.updateUserInfo);
  *         description: Erreur blockchain
  */
 router.put('/id/:userId/deactivate', userController.deactivateUser);
-
 /**
  * @swagger
  * /api/users/id/{userId}/reactivate:
  *   put:
- *     tags:
- *       - UserManager - Admin
  *     summary: Réactiver un utilisateur
  *     description: |
  *       Réactive le compte d'un utilisateur précédemment désactivé.
@@ -885,13 +676,10 @@ router.put('/id/:userId/deactivate', userController.deactivateUser);
  *         description: Erreur blockchain
  */
 router.put('/id/:userId/reactivate', userController.reactivateUser);
-
 /**
  * @swagger
  * /api/users/id/{userId}/unlock:
  *   put:
- *     tags:
- *       - UserManager - Admin
  *     summary: Débloquer un compte utilisateur
  *     description: |
  *       Réinitialise les tentatives de connexion échouées et débloque le compte.
@@ -937,13 +725,10 @@ router.put('/id/:userId/reactivate', userController.reactivateUser);
  *         description: Erreur blockchain
  */
 router.put('/id/:userId/unlock', userController.unlockAccount);
-
 /**
  * @swagger
  * /api/users/account-creator:
  *   post:
- *     tags:
- *       - UserManager - Admin
  *     summary: Ajouter/retirer un account creator
  *     description: |
  *       Autorise ou révoque les droits de création de compte pour une adresse.
@@ -997,13 +782,10 @@ router.put('/id/:userId/unlock', userController.unlockAccount);
  *         description: Erreur blockchain
  * */
  router.post('/account-creator', userController.setAccountCreator);
-
 /**
  * @swagger
  * /api/users/pause:
  *   post:
- *     tags:
- *       - UserManager - Admin
  *     summary: Mettre en pause le contrat
  *     description: |
  *       Suspend toutes les opérations sur le contrat en cas d'urgence.
@@ -1041,13 +823,10 @@ router.put('/id/:userId/unlock', userController.unlockAccount);
  *         description: Erreur blockchain
  */
 router.post('/pause', userController.pauseContract);
-
 /**
  * @swagger
  * /api/users/unpause:
  *   post:
- *     tags:
- *       - UserManager - Admin
  *     summary: Reprendre le contrat
  *     description: |
  *       Réactive le contrat après une pause d'urgence.

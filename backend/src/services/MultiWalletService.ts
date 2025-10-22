@@ -1,230 +1,127 @@
-//import { ApiResponse, CreateWalletRequest, TransactionResult, UpdateWalletRequest, Wallet, WalletStatus, WalletType } from "../types/contrats";
-import { BlockchainService } from "./BlockchainService";
-import {Wallet, WalletStatus, WalletType} from "../entities";
+import { Repository } from 'typeorm';
+import { AppDataSource } from '../config/database';
+import { ethers } from 'ethers';
+import { CryptoService } from './CryptoService';
+import {WalletStatus, WalletType} from "../types/contrats";
+import {User, Wallet, WalletBalance} from "../entities";
 
-export class MultiWalletService {
-  constructor(
-    private blockchain: BlockchainService,
-  ) {}
+export class WalletService {
+  private walletRepository: Repository<Wallet>;
+  private balanceRepository: Repository<WalletBalance>;
+  private cryptoService: CryptoService;
+  private userRepository: Repository<User>;
 
-  async createWallet(request: any, userId: string) {
-    try {
-      const result = await this.blockchain.executeTransaction(
-        this.blockchain.multiWallet,
-        'createWallet',
-        [
-          request.label,
-          request.walletType,
-          request.currency,
-          request.dailySpentLimit,
-          request.metadata || '{}'
-        ]
-      );
-
-      return {
-        success: true,
-        data: result,
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
-    }
+  constructor() {
+    this.walletRepository = AppDataSource.getRepository(Wallet);
+    this.balanceRepository = AppDataSource.getRepository(WalletBalance);
+    this.userRepository = AppDataSource.getRepository(User);
+    this.cryptoService = new CryptoService();
   }
 
-  async updateWallet(request: any){
-    try {
-      const result = await this.blockchain.executeTransaction(
-        this.blockchain.multiWallet,
-        'updateWallet',
-        [request.walletId, request.newLabel, request.newDailyLimit, request.newMetadata || '{}']
-      );
+  async createWallet(userId: number, label: string, type: WalletType = WalletType.PERSONAL, currency:  'XAF'
+  ): Promise<Wallet> {
 
-      return {
-        success: true,
-        data: result,
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
-    }
+    const user = await this.userRepository.findOneBy({ id: userId})
+    if (!user) {throw new Error("user does not exist");}
+
+    const ethWallet = ethers.Wallet.createRandom();
+    const privateKeyEncrypted = this.cryptoService.encrypt(ethWallet.privateKey);
+
+    const existingWallets = await this.walletRepository.count({ where: { user } });
+    const isDefault = existingWallets === 0;
+
+    const wallet = this.walletRepository.create({
+      address: ethWallet.address,
+      privateKeyEncrypted,
+      walletType: type,
+      label,
+      isDefault,
+      user,
+      status: WalletStatus.ACTIVE,
+    });
+
+    await this.walletRepository.save(wallet);
+
+    // 5. Créer les balances initiales
+    const balance = this.balanceRepository.create({
+        currency,
+        balance: '0',
+        wallet: wallet,
+    });
+    await this.balanceRepository.save(balance);
+
+    return wallet;
   }
 
-  async getWalletInfo(walletId: string){
-    try {
-      const walletInfo = await this.blockchain.callView(
-        this.blockchain.multiWallet,
-        'getWalletInfo',
-        [walletId]
-      );
+  async getDecryptedWallet(walletId: number): Promise<ethers.Wallet> {
+    const wallet = await this.walletRepository.findOne({ where: { id: walletId } });
 
-      /*
-      const wallet: Wallet = {
-        currencyBalances: [],
-        id: 0,
-        isDefault: false,
-        transactionsFrom: [],
-        transactionsTo: [],
-        updatedAt:
-        walletId: walletInfo.walletId,
-        owner: walletInfo.owner,
-        label: walletInfo.label,
-        walletType: walletInfo.walletType as WalletType,
-        currency: walletInfo.currency,
-        balance: walletInfo.balance,
-        dailySpentLimit: walletInfo.dailySpentLimit,
-        dailySpent: walletInfo.dailySpent,
-        lastSpendDate: walletInfo.lastSpendDate,
-        status: walletInfo.status as WalletStatus,
-        createdAt: walletInfo.createdAt,
-        lastActivity: walletInfo.lastActivity,
-        metadata: walletInfo.metadata
-      };*/
-
-      return {
-        success: true,
-        //data: wallet,
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+    if (!wallet) {
+      throw new Error('Wallet not found');
     }
+
+    const privateKey = this.cryptoService.decrypt(wallet.privateKeyEncrypted);
+    return new ethers.Wallet(privateKey);
   }
 
-  async getUserWallets(userAddress: string) {
-    try {
-      const walletIds = await this.blockchain.callView(
-        this.blockchain.multiWallet,
-        'getUserWallets',
-        [userAddress]
-      );
-
-      return {
-        success: true,
-        data: walletIds.map((id: any) => id.toString()),
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
-    }
+  async getUserWallets(userId: number): Promise<Wallet[]> {
+    const user = await this.userRepository.findOne({where: { id: userId } });
+    if (!user) {throw new Error("user does not exist");}
+    return await this.walletRepository.find({
+      relations: ['balances'],
+      order: { isDefault: 'DESC', createdAt: 'DESC' }
+    });
   }
 
-  async getUserWalletsDetails(userAddress: string){
-    try {
-      const walletsData = await this.blockchain.callView(
-        this.blockchain.multiWallet,
-        'getUserWalletsDetails',
-        [userAddress]
-      );
-
-      const wallets: Wallet[] = walletsData.map((walletInfo: any) => ({
-        walletId: walletInfo.walletId,
-        owner: walletInfo.owner,
-        label: walletInfo.label,
-        walletType: walletInfo.walletType as WalletType,
-        currency: walletInfo.currency,
-        balance: walletInfo.balance,
-        dailySpentLimit: walletInfo.dailySpentLimit,
-        dailySpent: walletInfo.dailySpent,
-        lastSpendDate: walletInfo.lastSpendDate,
-        status: walletInfo.status as WalletStatus,
-        createdAt: walletInfo.createdAt,
-        lastActivity: walletInfo.lastActivity,
-        metadata: walletInfo.metadata
-      }));
-
-      return {
-        success: true,
-        data: wallets,
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+  async getBalance(walletId: number, currency: string): Promise<WalletBalance | null> {
+    const wallet = await this.walletRepository.findOne({ where: { id: walletId } });
+    console.log("wallet", wallet);
+    if (!wallet) {
+      throw new Error("wallet not found");
     }
+
+    const normalizedCurrency = currency?.trim().toUpperCase();
+    const balance = await this.balanceRepository
+        .createQueryBuilder('b')
+        .leftJoin('b.wallet', 'w')
+        .where('w.id = :walletId', { walletId })
+        .andWhere('UPPER(TRIM(b.currency)) = :curr', { curr: normalizedCurrency })
+        .getOne();
+
+    if (!balance) {
+      throw new Error("balance not found");
+    }
+    return balance;
   }
 
-  async getBalance(walletId: string, currency: string){
-    try {
-      const balance = await this.blockchain.callView(
-        this.blockchain.multiWallet,
-        'getBalance',
-        [walletId, currency]
-      );
+  async updateBalance(walletId: number, currency: string, amount: string, operation: 'add' | 'subtract'): Promise<WalletBalance> {
+    let balance = await this.getBalance(walletId, currency);
 
-      return {
-        success: true,
-        data: this.blockchain.formatEther(balance),
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+    const wallet = await this.walletRepository.findOne({where: {id: walletId}});
+    if (!wallet) {
+      throw new Error('Wallet not found');
     }
-  }
 
-  async addCurrency(walletId: string, currency: string){
-    try {
-      const result = await this.blockchain.executeTransaction(
-        this.blockchain.multiWallet,
-        'addCurrency',
-        [walletId, currency]
-      );
-
-      return {
-        success: true,
-        data: result,
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+    if (!balance) {
+      balance = this.balanceRepository.create({
+        currency,
+        balance: '0',
+        wallet: wallet,
+      });
     }
-  }
 
-  async setActiveWallet(walletId: string){
-    try {
-      const result = await this.blockchain.executeTransaction(
-        this.blockchain.multiWallet,
-        'setActiveWallet',
-        [walletId]
-      );
+    const currentBalance = parseFloat(balance.balance);
+    const changeAmount = parseFloat(amount);
 
-      return {
-        success: true,
-        data: result,
-        timestamp: Date.now()
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        error: error.message,
-        timestamp: Date.now()
-      };
+    if (operation === 'add') {
+      balance.balance = (currentBalance + changeAmount).toFixed(8);
+    } else {
+      if (currentBalance < changeAmount) {
+        throw new Error('Insufficient balance');
+      }
+      balance.balance = (currentBalance - changeAmount).toFixed(8);
     }
+
+    return await this.balanceRepository.save(balance);
   }
 }

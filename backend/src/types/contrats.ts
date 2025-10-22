@@ -76,16 +76,16 @@ export interface RegisterUserDto {
 // ========== WALLET TYPES ==========
 
 export enum WalletType {
-  PERSONAL = 0,
-  BUSINESS = 1,
-  SAVINGS = 2,
-  SHARED = 3
+  PERSONAL = 'PERSONAL',
+  BUSINESS = 'BUSINESS',
+  SAVINGS = 'SAVINGS',
+  SHARED = 'SHARED'
 }
 
 export enum WalletStatus {
-  ACTIVE = 0,
-  FROZEN = 1,
-  CLOSED = 2
+  ACTIVE = 'ACTIVE',
+  FROZEN = 'FROZEN',
+  CLOSED = 'CLOSED',
 }
 
 export interface WalletInfo {
