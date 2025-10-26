@@ -14,8 +14,8 @@ import { User } from './User.entity';
 @Index(['action'])
 @Index(['createdAt'])
 export class ActivityLog {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id', nullable: true })
   userId?: string;

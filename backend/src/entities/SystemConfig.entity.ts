@@ -10,7 +10,7 @@ import {
 @Entity('system_configs')
 export class SystemConfig {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: number;
 
   @Column({ unique: true })
   key!: string;

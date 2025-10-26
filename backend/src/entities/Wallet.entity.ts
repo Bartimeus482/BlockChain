@@ -14,10 +14,10 @@ import { Transaction } from './Transaction.entity';
 @Index(['status'])
 export class Wallet {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: number;
 
   @Column({ name: 'wallet_id', type: 'bigint', unique: true })
-  walletId!: string; // Smart contract ID
+  walletId!: number; // Smart contract ID
 
   @Column()
   owner!: string;

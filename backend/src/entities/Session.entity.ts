@@ -14,10 +14,10 @@ import { User } from './User.entity';
 @Index(['expiresAt'])
 export class Session {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: number;
 
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.sessions, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

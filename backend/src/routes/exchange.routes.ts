@@ -189,7 +189,7 @@ router.get("/rate/:currency", async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: "Paramètre currency manquant" });
     }
 
-    const rate = await blockchain.callView(blockchain.exchange, "exchangeRates", [currency]);
+    const rate = await blockchain.callView(blockchain.exchange, "getExchangeRate", [currency]);
 
     if (!rate || rate === 0n) {
       return res.status(404).json({ success: false, error: "Aucun taux trouvé" });
@@ -246,7 +246,7 @@ router.get("/spread/:currency", async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: "Paramètre currency manquant" });
     }
 
-    const spread = await blockchain.callView(blockchain.exchange, "spreads", [currency]);
+    const spread = await blockchain.callView(blockchain.exchange, "getSpread", [currency]);
 
     if (!spread || spread === 0n) {
       return res.status(404).json({ success: false, error: "Aucun spread trouvé" });
@@ -311,8 +311,8 @@ router.get("/info/:currency", async (req: Request, res: Response) => {
     }
 
     const [rate, spread] = await Promise.all([
-      blockchain.callView(blockchain.exchange, "exchangeRates", [currency]),
-      blockchain.callView(blockchain.exchange, "spreads", [currency]),
+      blockchain.callView(blockchain.exchange, "getExchangeRate", [currency]),
+      blockchain.callView(blockchain.exchange, "getSpread", [currency]),
     ]);
 
     if ((!rate || rate === 0n) && (!spread || spread === 0n)) {

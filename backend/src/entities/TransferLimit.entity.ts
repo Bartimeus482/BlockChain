@@ -15,10 +15,10 @@ import { User } from './User.entity';
 @Index(['userId'])
 export class TransferLimit {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: number;
 
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.transferLimits, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

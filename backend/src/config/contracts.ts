@@ -1,4 +1,5 @@
 import { ContractAddresses } from "../types/contrats";
+import ExchangeContract from "../abis/ExchangeContract.json";
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -113,13 +114,7 @@ export const ABIS = {
     "event Withdrawn(address to, uint256 amount)"
   ],
 
-  ExchangeContract: [
-    "function setExchangeRate(string currency, uint256 rate)",
-    "function setSpread(string currency, uint256 spreadBps)",
-    "function convertToToken(string currency, uint256 amountInCurrency) returns (uint256)",
-    "function convertFromToken(string currency, uint256 amountInToken) returns (uint256)",
-    "event Conversion(string fromCurrency, string toCurrency, uint256 amountIn, uint256 amountOut, uint256 fee)"
-  ],
+  ExchangeContract: ExchangeContract.abi,
 
   EscrowServiceOTP: [
     "function createEscrow(address receiver, uint256 amount, bytes32 secretHash) returns (uint256)",

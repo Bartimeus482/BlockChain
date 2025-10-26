@@ -21,8 +21,8 @@ import { TransferLimit } from './TransferLimit.entity';
 @Entity('users')
 @Index(['kycStatus'])
 export class User {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ unique: true })
   email!: string;

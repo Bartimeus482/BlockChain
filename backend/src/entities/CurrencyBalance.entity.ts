@@ -14,8 +14,8 @@ import { Wallet } from './Wallet.entity';
 @Unique(['walletId', 'currency'])
 @Index(['walletId'])
 export class CurrencyBalance {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'wallet_id' })
   walletId!: string;

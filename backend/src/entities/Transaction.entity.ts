@@ -23,35 +23,35 @@ import { TransactionType, PaymentMethod, TransactionStatus } from './enums';
 @Index(['createdAt'])
 export class Transaction {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: number;
 
   @Column({ name: 'transaction_hash', unique: true, nullable: true })
   transactionHash?: string;
 
   // Parties
   @Column({ name: 'sender_id' })
-  senderId!: string;
+  senderId!: number;
 
   @ManyToOne(() => User, (user) => user.transactions)
   @JoinColumn({ name: 'sender_id' })
   sender!: User;
 
   @Column({ name: 'from_wallet_id', nullable: true })
-  fromWalletId?: string;
+  fromWalletId?: number;
 
   @ManyToOne(() => Wallet, (wallet) => wallet.transactionsFrom)
   @JoinColumn({ name: 'from_wallet_id' })
   fromWallet?: Wallet;
 
   @Column({ name: 'to_wallet_id', nullable: true })
-  toWalletId?: string;
+  toWalletId?: number;
 
   @ManyToOne(() => Wallet, (wallet) => wallet.transactionsTo)
   @JoinColumn({ name: 'to_wallet_id' })
   toWallet?: Wallet;
 
   @Column({ name: 'beneficiary_id', nullable: true })
-  beneficiaryId?: string;
+  beneficiaryId?: number;
 
   @ManyToOne(() => Beneficiary, (beneficiary) => beneficiary.transactions)
   @JoinColumn({ name: 'beneficiary_id' })

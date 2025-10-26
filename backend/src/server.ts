@@ -8,6 +8,7 @@ import { authRouter } from './routes/auth.route';
 import { Wallet } from "ethers";
 import {userRouter} from "./routes/user.route";
 import { exchangeRouter } from './routes/exchange.routes';
+import { treasuryRouter } from './routes/treasury.routes';
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter);
 app.use('/api/exchange', exchangeRouter);
+app.use('/api/treasury', treasuryRouter);
 
 
 // Fonction de démarrage du serveur

@@ -15,8 +15,8 @@ import { Currency } from './Currency.entity';@Entity('exchange_rates')
 @Index(['quoteCurrency'])
 @Index(['updatedAt'])
 export class ExchangeRate {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'base_currency' })
   baseCurrency!: string;

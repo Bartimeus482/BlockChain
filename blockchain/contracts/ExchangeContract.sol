@@ -47,13 +47,12 @@ contract ExchangeContract is Ownable {
 
         uint256 spreadBps = spreads[currency];
         uint256 grossAmount = (amountInCurrency * rate) / 1e18;
-
         uint256 fee = (grossAmount * spreadBps) / 10000;
         uint256 finalAmount = grossAmount - fee;
 
-        // Autoriser Treasury à prélever les frais
+        // ✅ Transfert des frais au Treasury
         require(token.approve(address(treasury), fee), "Approve failed");
-        treasury.depositFees(msg.sender, fee);
+        treasury.depositFees(address(this), fee);
 
         emit Conversion(currency, "TOKEN", amountInCurrency, finalAmount, fee);
         return finalAmount;
@@ -69,15 +68,22 @@ contract ExchangeContract is Ownable {
 
         uint256 spreadBps = spreads[currency];
         uint256 grossAmount = (amountInToken * 1e18) / rate;
-
         uint256 fee = (grossAmount * spreadBps) / 10000;
         uint256 finalAmount = grossAmount - fee;
 
-        // Autoriser Treasury à prélever les frais
+        // ✅ Transfert des frais au Treasury
         require(token.approve(address(treasury), fee), "Approve failed");
-        treasury.depositFees(msg.sender, fee);
+        treasury.depositFees(address(this), fee);
 
         emit Conversion("TOKEN", currency, amountInToken, finalAmount, fee);
         return finalAmount;
+    }
+
+    function getExchangeRate(string memory currency) external view returns (uint256) {
+        return exchangeRates[currency];
+    }
+
+    function getSpread(string memory currency) external view returns (uint256) {
+        return spreads[currency];
     }
 }

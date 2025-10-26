@@ -11,8 +11,8 @@ import { ExchangeRate } from './ExchangeRate.entity';
 
 @Entity('currencies')
 export class Currency {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ unique: true })
   code!: string;
