@@ -7,204 +7,92 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
 
 /**
  * @title UserManager
- * @dev Contrat de gestion des utilisateurs pour MC Transfer
- * @author MC Transfer Team
- * @notice Ce contrat gère les utilisateurs, leur authentification, KYC, et profils.
- * Ce contrat gère :
- * - Enregistrement et authentification des utilisateurs
- * - Système KYC simplifié
- * - Profils utilisateurs avec métadonnées
- * - Système de permissions et rôles
+ * @notice Gère les utilisateurs avec système de login/logout et création de profil
+ * @dev Les utilisateurs sont créés sans wallet, puis peuvent lier leur wallet après
  */
 contract UserManager is Ownable, ReentrancyGuard, Pausable {
-    uint256 private _userIds;
     uint256 private _userIdCounter;
 
-    // ============================================================================
-    // STATE VARIABLES
-    // ============================================================================
-
-    // Compteur pour les IDs d'utilisateurs
-
-    // Statuts KYC disponibles
-    enum KYCStatus {
-        NONE,
-        PENDING,
-        VERIFIED,
-        REJECTED,
-        SUSPENDED
-    }
-
-    // Niveaux d'utilisateurs
-    enum UserLevel {
-        BASIC,
-        VERIFIED,
-        PREMIUM,
-        BUSINESS
-    }
-
-    // Structure représentant un utilisateur
     struct User {
-        uint256 userId;
+        bytes32 userId;
         string email;
         string country;
         string phoneHash;
-        KYCStatus kycStatus;
-        UserLevel userLevel;
+        address walletAddress;
         bool isActive;
-        uint256 registrationDate;
+        uint256 createdAt;
         uint256 lastLoginDate;
         uint256 failedLoginAttempts;
         string metadata;
     }
 
-    // Structure pour les limites par niveau d'utilisateur
-    struct UserLimits {
-        uint256 dailyTransferLimit;
-        uint256 monthlyTransferLimit;
-        uint256 maxWallets;
-        bool canCreateBusinessWallet;
+    struct Session {
+        bool isActive;
+        uint256 loginTime;
+        uint256 lastActivity;
+        string email;
     }
 
-    // ============================================================================
-    // MAPPINGS
-    // ============================================================================
+    // User mappings
+    mapping(bytes32 => User) public users;
+    mapping(bytes32 => bool) public userExists;
+    mapping(address => bytes32) public walletToUserId;
+    mapping(address => bool) public isWalletLinked;
 
-    // Mapping principal : adresse -> informations utilisateur
-    mapping(address => User) public users;
-
-    // Mapping pour vérifier si une adresse est enregistrée
-    mapping(address => bool) public isRegistered;
-
-    // Mapping pour les limites par niveau
-    mapping(UserLevel => UserLimits) public levelLimits;
-
-    // Mapping pour les utilisateurs autorisés à effectuer du KYC
-    mapping(address => bool) public kycVerifiers;
-
-    // Mapping pour suivre les transferts quotidiens/mensuels
-    mapping(address => mapping(uint256 => uint256)) public dailyTransfers;
-    mapping(address => mapping(uint256 => uint256)) public monthlyTransfers;
-
-    // Mapping pour les emails (pour éviter les doublons)
+    // Email/Phone uniqueness
     mapping(string => bool) public emailExists;
-
-    // Mapping pour les numéros de téléphone (pour éviter les doublons)
     mapping(string => bool) public phoneExists;
+    mapping(string => address) private emailToWallet;
+    mapping(string => bytes32) private emailToPasswordHash;
 
-    // Liste des adresses d'utilisateurs (pour l'énumération)
-    address[] public userAddresses;
+    // Sessions
+    mapping(address => Session) public activeSessions;
 
-    // Adresse du contrat de transfert autorisé à enregistrer les transferts
-    address public transferContract;
-
-    // adresses autorisées à créer des users pour d'autres
+    // Authorization
     mapping(address => bool) public accountCreators;
 
-    // ============================================================================
-    // EVENTS
-    // ============================================================================
+    // User list for iteration
+    bytes32[] public userIds;
 
-    // Événements d'enregistrement et gestion utilisateur
-    event UserRegistered(
-        address indexed userAddress,
-        uint256 indexed userId,
-        string email,
-        string country,
-        uint256 timestamp
-    );
-
-    event UserUpdated(
-        address indexed userAddress,
-        string email,
-        string country,
-        uint256 timestamp
-    );
-
-    event UserDeactivated(address indexed userAddress, uint256 timestamp);
-    event UserReactivated(address indexed userAddress, uint256 timestamp);
-
+    event UserCreated(bytes32 indexed userId, string email, string country, uint256 timestamp);
+    event WalletLinkedToUser(bytes32 indexed userId, address indexed walletAddress, uint256 timestamp);
+    event UserUpdated(bytes32 indexed userId, string email, string country, uint256 timestamp);
+    event UserDeactivated(bytes32 indexed userId, uint256 timestamp);
+    event UserReactivated(bytes32 indexed userId, uint256 timestamp);
+    event UserLoggedIn(address indexed wallet, string email, uint256 timestamp);
+    event UserLoggedOut(address indexed wallet, string email, uint256 timestamp);
     event AccountCreatorAdded(address indexed creator, uint256 timestamp);
     event AccountCreatorRemoved(address indexed creator, uint256 timestamp);
+    event LoginAttempt(address indexed wallet, bool success, uint256 timestamp);
+    event AccountLocked(address indexed wallet, uint256 timestamp);
+    event AccountUnlocked(bytes32 indexed userId, uint256 timestamp);
+    event PasswordChanged(address indexed wallet, uint256 timestamp);
 
-    // Événements KYC
-    event KYCStatusUpdated(
-        address indexed userAddress,
-        KYCStatus oldStatus,
-        KYCStatus newStatus,
-        address indexed verifier,
-        uint256 timestamp
-    );
-
-    event KYCVerifierAdded(address indexed verifier, uint256 timestamp);
-    event KYCVerifierRemoved(address indexed verifier, uint256 timestamp);
-
-    // Événements de niveau utilisateur
-    event UserLevelUpdated(
-        address indexed userAddress,
-        UserLevel oldLevel,
-        UserLevel newLevel,
-        uint256 timestamp
-    );
-
-    // Événements de sécurité
-    event LoginAttempt(
-        address indexed userAddress,
-        bool success,
-        uint256 timestamp
-    );
-    event AccountLocked(address indexed userAddress, uint256 timestamp);
-    event AccountUnlocked(address indexed userAddress, uint256 timestamp);
-
-    // ============================================================================
-    // MODIFIERS
-    // ============================================================================
-
-    /**
-     * @dev Vérifie que l'utilisateur est enregistré
-     */
     modifier onlyRegisteredUser() {
-        require(isRegistered[msg.sender], "UserManager: User not registered");
+        bytes32 userId = walletToUserId[msg.sender];
+        require(userId != bytes32(0), "UserManager: User not registered");
+        require(userExists[userId], "UserManager: User does not exist");
         _;
     }
 
-    /**
-     * @dev Vérifie que l'utilisateur est actif
-     */
     modifier onlyActiveUser() {
-        require(isRegistered[msg.sender], "UserManager: User not registered");
+        bytes32 userId = walletToUserId[msg.sender];
+        require(userId != bytes32(0), "UserManager: User not registered");
+        require(userExists[userId], "UserManager: User does not exist");
+        require(users[userId].isActive, "UserManager: User account deactivated");
+        _;
+    }
+
+    modifier notLocked() {
+        bytes32 userId = walletToUserId[msg.sender];
+        require(userId != bytes32(0), "UserManager: User not registered");
         require(
-            users[msg.sender].isActive,
-            "UserManager: User account deactivated"
+            users[userId].failedLoginAttempts < 5,
+            "UserManager: Account locked due to failed login attempts"
         );
         _;
     }
 
-    /**
-     * @dev Vérifie que l'appelant est un vérificateur KYC autorisé
-     */
-    modifier onlyKYCVerifier() {
-        require(
-            kycVerifiers[msg.sender] || msg.sender == owner(),
-            "UserManager: Not authorized KYC verifier"
-        );
-        _;
-    }
-
-    /**
-     * @dev Vérifie que l'utilisateur n'est pas verrouillé
-     */
-    modifier notLocked(address userAddress) {
-        require(
-            users[userAddress].failedLoginAttempts < 5,
-            "UserManager: Account locked"
-        );
-        _;
-    }
-
-    /**
-     * seul le compte admin pour créer les comptes
-     */
     modifier onlyAccountCreator() {
         require(
             accountCreators[msg.sender] || msg.sender == owner(),
@@ -213,29 +101,25 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         _;
     }
 
-    // ============================================================================
-    // CONSTRUCTOR
-    // ============================================================================
-
-    constructor() Ownable(msg.sender) ReentrancyGuard() Pausable() {
-        // Initialiser les limites par défaut pour chaque niveau d'utilisateur
-        _initializeLevelLimits();
-
-        // Le déployeur devient automatiquement un vérificateur KYC
-        kycVerifiers[msg.sender] = true;
-        emit KYCVerifierAdded(msg.sender, block.timestamp);
+    modifier onlyLoggedIn() {
+        require(
+            activeSessions[msg.sender].isActive,
+            "UserManager: User must be logged in"
+        );
+        _;
     }
 
-    // ============================================================================
-    // USER REGISTRATION & MANAGEMENT
-    // ============================================================================
+    constructor() Ownable(msg.sender) ReentrancyGuard() Pausable() {}
 
     /**
-     * @dev Permet à l'owner d'ajouter/retirer des account creators (relayers/admins)
+     * @notice Définit ou révoque les droits de créateur de compte
+     * @param _creator Adresse du créateur
+     * @param _enabled True pour activer, false pour désactiver
      */
     function setAccountCreator(address _creator, bool _enabled) external onlyOwner {
-        require(_creator != address(0), "UserManager: Invalid creator");
+        require(_creator != address(0), "UserManager: Invalid creator address");
         accountCreators[_creator] = _enabled;
+
         if (_enabled) {
             emit AccountCreatorAdded(_creator, block.timestamp);
         } else {
@@ -243,543 +127,303 @@ contract UserManager is Ownable, ReentrancyGuard, Pausable {
         }
     }
 
+    /**
+     * @notice Vérifie si une adresse est un créateur de compte autorisé
+     */
     function isAccountCreator(address _addr) external view returns (bool) {
         return accountCreators[_addr] || _addr == owner();
     }
 
+
     /**
- * @dev Internal user creation helper used by registerUser and createUserFor
- */
-    function _createUser(
-        address _userAddress,
-        string memory _email,
-        string memory _country,
-        string memory _phoneHash,
+     * @notice Crée un utilisateur sans wallet (par un account creator)
+     * @param _email Email de l'utilisateur
+     * @param _country Code pays (2 lettres)
+     * @param _phoneHash Hash du numéro de téléphone
+     * @param _password Mot de passe de l'utilisateur
+     * @param _metadata Métadonnées additionnelles
+     * @return userId L'identifiant unique de l'utilisateur créé
+     */
+    function createUserFor(string memory _email, string memory _country, string memory _phoneHash, string memory _password,
         string memory _metadata
-    ) internal {
-        require(_userAddress != address(0), "UserManager: Invalid user address");
-        require(!isRegistered[_userAddress], "UserManager: User already registered");
+    ) external onlyAccountCreator whenNotPaused returns (bytes32 userId) {
         require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
         require(bytes(_country).length == 2, "UserManager: Invalid country code");
+        require(bytes(_password).length >= 8, "UserManager: Password too short");
         require(!emailExists[_email], "UserManager: Email already registered");
         require(!phoneExists[_phoneHash], "UserManager: Phone already registered");
 
-        // Incrémenter le compteur d'ID
-        _userIdCounter++;
-        uint256 newUserId = _userIdCounter;
+        // Générer un ID unique
+        userId = keccak256(abi.encodePacked(_email, block.timestamp, msg.sender, _userIdCounter++));
 
-        users[_userAddress] = User({
-            userId: newUserId,
+        // Créer l'utilisateur
+        users[userId] = User({
+            userId: userId,
             email: _email,
             country: _country,
             phoneHash: _phoneHash,
-            kycStatus: KYCStatus.NONE,
-            userLevel: UserLevel.BASIC,
+            walletAddress: address(0),
             isActive: true,
-            registrationDate: block.timestamp,
-            lastLoginDate: block.timestamp,
+            createdAt: block.timestamp,
+            lastLoginDate: 0,
             failedLoginAttempts: 0,
             metadata: _metadata
         });
 
-        // Marquer comme enregistré
-        isRegistered[_userAddress] = true;
+        userExists[userId] = true;
         emailExists[_email] = true;
         phoneExists[_phoneHash] = true;
-        userAddresses.push(_userAddress);
+        userIds.push(userId);
 
-        emit UserRegistered(_userAddress, newUserId, _email, _country, block.timestamp);
+        // Stocker le hash du mot de passe
+        bytes32 passwordHash = keccak256(abi.encodePacked(_password, _email));
+        emailToPasswordHash[_email] = passwordHash;
+
+        emit UserCreated(userId, _email, _country, block.timestamp);
+
+        return userId;
     }
 
     /**
-     * @dev Enregistrer un nouvel utilisateur
-     * @param _email Hash de l'email de l'utilisateur
-     * @param _country Code pays de l'utilisateur
-     * @param _phoneHash Hash du numéro de téléphone
-     * @param _metadata Métadonnées supplémentaires (JSON)
+     * @notice Permet à un utilisateur de lier son wallet à son compte
+     * @param _email Email du compte
+     * @param _password Mot de passe du compte
      */
-    function registerUser(
-        string memory _email,
-        string memory _country,
-        string memory _phoneHash,
-        string memory _metadata
-    ) external whenNotPaused {
-        _createUser(msg.sender, _email, _country, _phoneHash, _metadata);
-//        require(msg.sender != address(0), "UserManager: Invalid user address");
-//        require(!isRegistered[msg.sender], "UserManager: User already registered");
-//        require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
-//        require(bytes(_country).length == 2, "UserManager: Invalid country code");
-//        require(!emailExists[_email], "UserManager: Email already registered");
-//        require(!phoneExists[_phoneHash], "UserManager: Phone already registered");
+    function linkWalletToAccount(string memory _email, string memory _password) external whenNotPaused {
+        require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
+        require(bytes(_password).length > 0, "UserManager: Password cannot be empty");
+        require(!isWalletLinked[msg.sender], "UserManager: Wallet already linked");
+        require(emailExists[_email], "UserManager: Email not found");
 
-        // Incrémenter le compteur d'ID
-//        _userIdCounter++;
-//        uint256 newUserId = _userIdCounter;
-//
-//        // Créer le nouvel utilisateur
-//        users[_userAddress] = User({
-//            userId: newUserId,
-//            email: _email,
-//            country: _country,
-//            phoneHash: _phoneHash,
-//            kycStatus: KYCStatus.NONE,
-//            userLevel: UserLevel.BASIC,
-//            isActive: true,
-//            registrationDate: block.timestamp,
-//            lastLoginDate: block.timestamp,
-//            failedLoginAttempts: 0,
-//            metadata: _metadata
-//        });
-//
-//        // Marquer comme enregistré
-//        isRegistered[_userAddress] = true;
-//        emailExists[_email] = true;
-//        phoneExists[_phoneHash] = true;
-//        userAddresses.push(_userAddress);
-//
-//        emit UserRegistered(
-//            _userAddress,
-//            newUserId,
-//            _email,
-//            _country,
-//            block.timestamp
-//        );
-    }
-
-    /**
-     * @dev Permet aux account creators (owner ou adresses autorisées) de créer un utilisateur pour une adresse donnée.
-     *      Utile pour un serveur centralisé ou un relayer qui crée des comptes pour les utilisateurs.
-     * @param _userAddress adresse de l'utilisateur à créer
-     * @param _email hash/email (selon ton usage)
-     * @param _country code pays (2 caractères)
-     * @param _phoneHash hash du téléphone
-     * @param _metadata métadonnées JSON
-     */
-    function createUserFor(
-        address _userAddress,
-        string memory _email,
-        string memory _country,
-        string memory _phoneHash,
-        string memory _metadata
-    ) external onlyAccountCreator whenNotPaused {
-        // Appel de la logique commune
-        _createUser(_userAddress, _email, _country, _phoneHash, _metadata);
-    }
-
-    /**
-     * @dev Mettre à jour les informations d'un utilisateur
-     * @param _email Nouvel email (hash)
-     * @param _country Nouveau code pays
-     * @param _metadata Nouvelles métadonnées
-     */
-    function updateUserInfo(
-        string memory _email,
-        string memory _country,
-        string memory _metadata
-    ) external onlyActiveUser {
-        User storage user = users[msg.sender];
-
-        // Vérifier si le nouvel email est disponible (si différent)
-        if (keccak256(bytes(_email)) != keccak256(bytes(user.email))) {
-            require(
-                !emailExists[_email],
-                "UserManager: Email already registered"
-            );
-            emailExists[user.email] = false;
-            emailExists[_email] = true;
-        }
-
+        // Vérifier le mot de passe
+        bytes32 passwordHash = keccak256(abi.encodePacked(_password, _email));
         require(
-            bytes(_country).length == 2,
-            "UserManager: Invalid country code"
+            passwordHash == emailToPasswordHash[_email],
+            "UserManager: Invalid credentials"
         );
 
-        // Mettre à jour les informations
-        user.email = _email;
-        user.country = _country;
-        user.metadata = _metadata;
+        // Trouver l'userId correspondant à l'email
+        bytes32 userId = _findUserIdByEmail(_email);
+        require(userId != bytes32(0), "UserManager: User not found");
+        require(users[userId].walletAddress == address(0), "UserManager: Wallet already linked to this account");
 
-        emit UserUpdated(msg.sender, _email, _country, block.timestamp);
+        // Lier le wallet
+        users[userId].walletAddress = msg.sender;
+        walletToUserId[msg.sender] = userId;
+        isWalletLinked[msg.sender] = true;
+        emailToWallet[_email] = msg.sender;
+
+        emit WalletLinkedToUser(userId, msg.sender, block.timestamp);
     }
 
-    /**
-     * @dev Désactiver un compte utilisateur
-     * @param _userAddress Adresse de l'utilisateur à désactiver
-     */
-    function deactivateUser(address _userAddress) external onlyOwner {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
-        require(
-            users[_userAddress].isActive,
-            "UserManager: User already deactivated"
-        );
-
-        users[_userAddress].isActive = false;
-        emit UserDeactivated(_userAddress, block.timestamp);
-    }
-
-    /**
-     * @dev Réactiver un compte utilisateur
-     * @param _userAddress Adresse de l'utilisateur à réactiver
-     */
-    function reactivateUser(address _userAddress) external onlyOwner {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
-        require(
-            !users[_userAddress].isActive,
-            "UserManager: User already active"
-        );
-
-        users[_userAddress].isActive = true;
-        users[_userAddress].failedLoginAttempts = 0; // Reset failed attempts
-        emit UserReactivated(_userAddress, block.timestamp);
-    }
-
-    // ============================================================================
-    // KYC MANAGEMENT
-    // ============================================================================
-
-    /**
-     * @dev Mettre à jour le statut KYC d'un utilisateur
-     * @param _userAddress Adresse de l'utilisateur
-     * @param _newStatus Nouveau statut KYC
-     */
-    function updateKYCStatus(
-        address _userAddress,
-        KYCStatus _newStatus
-    ) external onlyKYCVerifier {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
-
-        KYCStatus oldStatus = users[_userAddress].kycStatus;
-        users[_userAddress].kycStatus = _newStatus;
-
-        // Mettre à jour le niveau utilisateur selon le statut KYC
-        if (
-            _newStatus == KYCStatus.VERIFIED &&
-            users[_userAddress].userLevel == UserLevel.BASIC
-        ) {
-            users[_userAddress].userLevel = UserLevel.VERIFIED;
-            emit UserLevelUpdated(
-                _userAddress,
-                UserLevel.BASIC,
-                UserLevel.VERIFIED,
-                block.timestamp
-            );
-        }
-
-        emit KYCStatusUpdated(
-            _userAddress,
-            oldStatus,
-            _newStatus,
-            msg.sender,
-            block.timestamp
-        );
-    }
-
-    /**
-     * @dev Ajouter un vérificateur KYC autorisé
-     * @param _verifier Adresse du nouveau vérificateur
-     */
-    function addKYCVerifier(address _verifier) external onlyOwner {
-        require(
-            _verifier != address(0),
-            "UserManager: Invalid verifier address"
-        );
-        require(!kycVerifiers[_verifier], "UserManager: Already a verifier");
-
-        kycVerifiers[_verifier] = true;
-        emit KYCVerifierAdded(_verifier, block.timestamp);
-    }
-
-    /**
-     * @dev Retirer un vérificateur KYC
-     * @param _verifier Adresse du vérificateur à retirer
-     */
-    function removeKYCVerifier(address _verifier) external onlyOwner {
-        require(kycVerifiers[_verifier], "UserManager: Not a verifier");
-        require(_verifier != owner(), "UserManager: Cannot remove owner");
-
-        kycVerifiers[_verifier] = false;
-        emit KYCVerifierRemoved(_verifier, block.timestamp);
-    }
-
-    // ============================================================================
-    // USER LEVEL MANAGEMENT
-    // ============================================================================
-
-    /**
-     * @dev Changer le niveau d'un utilisateur
-     * @param _userAddress Adresse de l'utilisateur
-     * @param _newLevel Nouveau niveau
-     */
-    function updateUserLevel(
-        address _userAddress,
-        UserLevel _newLevel
-    ) external onlyOwner {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
-
-        UserLevel oldLevel = users[_userAddress].userLevel;
-        users[_userAddress].userLevel = _newLevel;
-
-        emit UserLevelUpdated(
-            _userAddress,
-            oldLevel,
-            _newLevel,
-            block.timestamp
-        );
-    }
-
-    /**
-     * @dev Mettre à jour les limites pour un niveau d'utilisateur
-     * @param _level Niveau d'utilisateur
-     * @param _dailyLimit Nouvelle limite quotidienne
-     * @param _monthlyLimit Nouvelle limite mensuelle
-     * @param _maxWallets Nombre maximum de wallets
-     * @param _canCreateBusinessWallet Peut créer des wallets business
-     */
-    function updateLevelLimits(
-        UserLevel _level,
-        uint256 _dailyLimit,
-        uint256 _monthlyLimit,
-        uint256 _maxWallets,
-        bool _canCreateBusinessWallet
-    ) external onlyOwner {
-        levelLimits[_level] = UserLimits({
-            dailyTransferLimit: _dailyLimit,
-            monthlyTransferLimit: _monthlyLimit,
-            maxWallets: _maxWallets,
-            canCreateBusinessWallet: _canCreateBusinessWallet
-        });
-    }
-
-    // ============================================================================
-    // AUTHENTICATION & SECURITY
-    // ============================================================================
-
-    /**
-     * @dev Enregistrer une tentative de connexion
-     * @param _success Succès de la connexion
-     */
-    function recordLoginAttempt(bool _success) external onlyRegisteredUser {
-        User storage user = users[msg.sender];
-
-        if (_success) {
-            user.lastLoginDate = block.timestamp;
-            user.failedLoginAttempts = 0;
-        } else {
-            user.failedLoginAttempts++;
-
-            // Verrouiller le compte après 5 tentatives échouées
-            if (user.failedLoginAttempts >= 5) {
-                emit AccountLocked(msg.sender, block.timestamp);
+    function _findUserIdByEmail(string memory _email) private view returns (bytes32) {
+        for (uint256 i = 0; i < userIds.length; i++) {
+            if (keccak256(bytes(users[userIds[i]].email)) == keccak256(bytes(_email))) {
+                return userIds[i];
             }
         }
-
-        emit LoginAttempt(msg.sender, _success, block.timestamp);
+        return bytes32(0);
     }
 
-    /**
-     * @dev Débloquer un compte utilisateur
-     * @param _userAddress Adresse de l'utilisateur à débloquer
-     */
-    function unlockAccount(address _userAddress) external onlyOwner {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
+    function login(string memory _email, string memory _password) external whenNotPaused notLocked returns (bool success) {
+        require(bytes(_email).length > 0, "UserManager: Email cannot be empty");
+        require(bytes(_password).length > 0, "UserManager: Password cannot be empty");
 
-        users[_userAddress].failedLoginAttempts = 0;
-        emit AccountUnlocked(_userAddress, block.timestamp);
-    }
+        address userWallet = emailToWallet[_email];
+        require(userWallet != address(0), "UserManager: Wallet not linked to this email");
+        require(msg.sender == userWallet, "UserManager: Wallet mismatch");
 
-    // ============================================================================
-    // TRANSFER LIMITS TRACKING
-    // ============================================================================
+        bytes32 userId = walletToUserId[msg.sender];
+        require(userExists[userId], "UserManager: User does not exist");
+        require(users[userId].isActive, "UserManager: User is not active");
 
-    /**
-     * @dev Enregistrer un transfert pour le suivi des limites
-     * @param _userAddress Adresse de l'utilisateur
-     * @param _amount Montant du transfert
-     */
-    function recordTransfer(address _userAddress, uint256 _amount) external {
-        // Cette fonction sera appelée par le contrat Transfer
-        require(
-            msg.sender == transferContract,
-            "UserManager: Not authorized"
-        );
+        bytes32 passwordHash = keccak256(abi.encodePacked(_password, _email));
 
-        uint256 today = block.timestamp / 1 days;
-        uint256 thisMonth = block.timestamp / 30 days;
+        if (passwordHash != emailToPasswordHash[_email]) {
+            users[userId].failedLoginAttempts++;
 
-        dailyTransfers[_userAddress][today] += _amount;
-        monthlyTransfers[_userAddress][thisMonth] += _amount;
-    }
+            if (users[userId].failedLoginAttempts >= 5) {
+                emit AccountLocked(msg.sender, block.timestamp);
+            }
 
-    /**
-     * @dev Définir l'adresse du contrat de transfert autorisé
-     * @param _transferContract Adresse du contrat de transfert
-     */
-    function setTransferContract(address _transferContract) external onlyOwner {
-        require(
-            _transferContract != address(0),
-            "UserManager: Invalid contract address"
-        );
-        transferContract = _transferContract;
-    }
-
-    /**
-     * @dev Vérifier si un utilisateur peut effectuer un transfert
-     * @param _userAddress Adresse de l'utilisateur
-     * @param _amount Montant du transfert
-     * @return bool Peut effectuer le transfert
-     */
-    function canTransfer(
-        address _userAddress,
-        uint256 _amount
-    ) external view returns (bool) {
-        if (!isRegistered[_userAddress] || !users[_userAddress].isActive) {
-            return false;
+            emit LoginAttempt(msg.sender, false, block.timestamp);
+            revert("UserManager: Invalid credentials");
         }
 
-        User memory user = users[_userAddress];
-        UserLimits memory limits = levelLimits[user.userLevel];
+        // Login réussi
+        users[userId].lastLoginDate = block.timestamp;
+        users[userId].failedLoginAttempts = 0;
 
-        uint256 today = block.timestamp / 1 days;
-        uint256 thisMonth = block.timestamp / 30 days;
+        activeSessions[msg.sender] = Session({
+            isActive: true,
+            loginTime: block.timestamp,
+            lastActivity: block.timestamp,
+            email: _email
+        });
 
-        // Vérifier les limites quotidiennes et mensuelles
-        if (
-            dailyTransfers[_userAddress][today] + _amount >
-            limits.dailyTransferLimit
-        ) {
-            return false;
-        }
-
-        if (
-            monthlyTransfers[_userAddress][thisMonth] + _amount >
-            limits.monthlyTransferLimit
-        ) {
-            return false;
-        }
+        emit LoginAttempt(msg.sender, true, block.timestamp);
+        emit UserLoggedIn(msg.sender, _email, block.timestamp);
 
         return true;
     }
 
-    // ============================================================================
-    // VIEW FUNCTIONS
-    // ============================================================================
+    function logout() external whenNotPaused returns (bool success) {
+        Session memory session = activeSessions[msg.sender];
+        require(session.isActive, "UserManager: No active session");
 
-    /**
-     * @dev Obtenir les informations complètes d'un utilisateur
-     * @param _userAddress Adresse de l'utilisateur
-     * @return User Informations de l'utilisateur
-     */
-    function getUserInfo(
-        address _userAddress
-    ) external view returns (User memory) {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
-        return users[_userAddress];
+        string memory email = session.email;
+        delete activeSessions[msg.sender];
+
+        emit UserLoggedOut(msg.sender, email, block.timestamp);
+
+        return true;
     }
 
-    /**
-     * @dev Obtenir les limites d'un utilisateur
-     * @param _userAddress Adresse de l'utilisateur
-     * @return UserLimits Limites de l'utilisateur
-     */
-    function getUserLimits(
-        address _userAddress
-    ) external view returns (UserLimits memory) {
-        require(isRegistered[_userAddress], "UserManager: User not registered");
-        return levelLimits[users[_userAddress].userLevel];
-    }
 
-    /**
-     * @dev Obtenir le nombre total d'utilisateurs enregistrés
-     * @return uint256 Nombre d'utilisateurs
-     */
-    function getTotalUsers() external view returns (uint256) {
-        return userAddresses.length;
-    }
+    function changePassword(string memory _email, string memory _oldPassword, string memory _newPassword) external onlyRegisteredUser whenNotPaused returns (bool) {
+        require(bytes(_newPassword).length >= 8, "UserManager: Password too short");
+        require(emailExists[_email], "UserManager: Email not found");
 
-    /**
-     * @dev Obtenir la liste des utilisateurs (pagination)
-     * @param _offset Décalage
-     * @param _limit Limite
-     * @return address[] Liste d'adresses
-     */
-    function getUsers(
-        uint256 _offset,
-        uint256 _limit
-    ) external view returns (address[] memory) {
+        // Vérifier que l'utilisateur qui appelle est bien lié à cet email
+        bytes32 userId = walletToUserId[msg.sender];
+        require(userId != bytes32(0), "UserManager: Wallet not linked");
         require(
-            _offset < userAddresses.length,
-            "UserManager: Offset out of bounds"
+            keccak256(bytes(users[userId].email)) == keccak256(bytes(_email)),
+            "UserManager: Email mismatch"
         );
 
-        uint256 end = _offset + _limit;
-        if (end > userAddresses.length) {
-            end = userAddresses.length;
+        // Vérifier l'ancien mot de passe avec l'email passé en paramètre
+        bytes32 oldPasswordHash = keccak256(abi.encodePacked(_oldPassword, _email));
+        require(
+            oldPasswordHash == emailToPasswordHash[_email],
+            "UserManager: Invalid old password"
+        );
+
+        // Vérifier que le nouveau mot de passe est différent
+        bytes32 newPasswordHash = keccak256(abi.encodePacked(_newPassword, _email));
+        require(
+            newPasswordHash != oldPasswordHash,
+            "UserManager: New password must be different"
+        );
+
+        // Mettre à jour le mot de passe
+        emailToPasswordHash[_email] = newPasswordHash;
+
+        emit PasswordChanged(msg.sender, block.timestamp);
+
+        return true;
+    }
+
+    function updateUserInfo(string memory _email, string memory _country, string memory _metadata) external onlyActiveUser onlyLoggedIn {
+        bytes32 userId = walletToUserId[msg.sender];
+        User storage user = users[userId];
+
+        require(bytes(_country).length == 2, "UserManager: Invalid country code");
+
+        if (keccak256(bytes(_email)) != keccak256(bytes(user.email))) {
+            require(!emailExists[_email], "UserManager: Email already registered");
+            emailExists[user.email] = false;
+            emailExists[_email] = true;
+            emailToWallet[_email] = msg.sender;
+            delete emailToWallet[user.email];
         }
 
-        address[] memory result = new address[](end - _offset);
+        user.email = _email;
+        user.country = _country;
+        user.metadata = _metadata;
+
+        emit UserUpdated(userId, _email, _country, block.timestamp);
+    }
+
+    function deactivateUser(bytes32 _userId) external onlyOwner {require(userExists[_userId], "UserManager: User does not exist");
+        require(users[_userId].isActive, "UserManager: User already deactivated");
+
+        users[_userId].isActive = false;
+
+        address wallet = users[_userId].walletAddress;
+        if (wallet != address(0) && activeSessions[wallet].isActive) {
+            delete activeSessions[wallet];
+        }
+
+        emit UserDeactivated(_userId, block.timestamp);
+    }
+
+    function reactivateUser(bytes32 _userId) external onlyOwner {
+        require(userExists[_userId], "UserManager: User does not exist");
+        require(!users[_userId].isActive, "UserManager: User already active");
+
+        users[_userId].isActive = true;
+        users[_userId].failedLoginAttempts = 0;
+
+        emit UserReactivated(_userId, block.timestamp);
+    }
+
+    function unlockAccount(bytes32 _userId) external onlyOwner {
+        require(userExists[_userId], "UserManager: User does not exist");
+
+        users[_userId].failedLoginAttempts = 0;
+
+        emit AccountUnlocked(_userId, block.timestamp);
+    }
+
+    function isUserLoggedIn(address _wallet) external view returns (bool) {
+        return activeSessions[_wallet].isActive;
+    }
+
+    function getSession(address _wallet) external view returns (Session memory) {
+        return activeSessions[_wallet];
+    }
+
+    function getUserInfo(bytes32 _userId) external view returns (User memory) {
+        require(userExists[_userId], "UserManager: User does not exist");
+        return users[_userId];
+    }
+
+    /**
+     * @notice Récupère les informations d'un utilisateur par son wallet
+     */
+    function getUserInfoByWallet(address _wallet) external view returns (User memory) {
+        bytes32 userId = walletToUserId[_wallet];
+        require(userId != bytes32(0), "UserManager: Wallet not linked");
+        require(userExists[userId], "UserManager: User does not exist");
+        return users[userId];
+    }
+
+    /**
+     * @notice Récupère le nombre total d'utilisateurs
+     */
+    function getTotalUsers() external view returns (uint256) {
+        return userIds.length;
+    }
+
+    /**
+     * @notice Récupère une liste d'IDs utilisateurs avec pagination
+     */
+    function getUserIds(uint256 _offset, uint256 _limit)
+    external
+    view
+    returns (bytes32[] memory)
+    {
+        require(_offset < userIds.length, "UserManager: Offset out of bounds");
+
+        uint256 end = _offset + _limit;
+        if (end > userIds.length) {
+            end = userIds.length;
+        }
+
+        bytes32[] memory result = new bytes32[](end - _offset);
         for (uint256 i = _offset; i < end; i++) {
-            result[i - _offset] = userAddresses[i];
+            result[i - _offset] = userIds[i];
         }
 
         return result;
     }
 
-    // ============================================================================
-    // EMERGENCY FUNCTIONS
-    // ============================================================================
-
-    /**
-     * @dev Pause le contrat (urgence)
-     */
     function pause() external onlyOwner {
         _pause();
     }
 
-    /**
-     * @dev Reprendre le contrat
-     */
     function unpause() external onlyOwner {
         _unpause();
-    }
-
-    // ============================================================================
-    // PRIVATE FUNCTIONS
-    // ============================================================================
-
-    /**
-     * @dev Initialiser les limites par défaut pour chaque niveau
-     */
-    function _initializeLevelLimits() private {
-        // Niveau BASIC
-        levelLimits[UserLevel.BASIC] = UserLimits({
-            dailyTransferLimit: 500 ether, // 500 EUR/jour
-            monthlyTransferLimit: 2000 ether, // 2000 EUR/mois
-            maxWallets: 2, // 2 wallets max
-            canCreateBusinessWallet: false
-        });
-
-        // Niveau VERIFIED
-        levelLimits[UserLevel.VERIFIED] = UserLimits({
-            dailyTransferLimit: 2000 ether, // 2000 EUR/jour
-            monthlyTransferLimit: 10000 ether, // 10000 EUR/mois
-            maxWallets: 4, // 4 wallets max
-            canCreateBusinessWallet: false
-        });
-
-        // Niveau PREMIUM
-        levelLimits[UserLevel.PREMIUM] = UserLimits({
-            dailyTransferLimit: 10000 ether, // 10000 EUR/jour
-            monthlyTransferLimit: 50000 ether, // 50000 EUR/mois
-            maxWallets: 8, // 8 wallets max
-            canCreateBusinessWallet: true
-        });
-
-        // Niveau BUSINESS
-        levelLimits[UserLevel.BUSINESS] = UserLimits({
-            dailyTransferLimit: 100000 ether, // 100000 EUR/jour
-            monthlyTransferLimit: 1000000 ether, // 1M EUR/mois
-            maxWallets: 20, // 20 wallets max
-            canCreateBusinessWallet: true
-        });
     }
 }

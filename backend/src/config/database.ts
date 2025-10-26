@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { User } from '../entities/User.entity';
 import { KYCDocument } from '../entities/KYCDocument.entity';
 import { Wallet } from '../entities/Wallet.entity';
-import { CurrencyBalance } from '../entities/CurrencyBalance.entity';
+import { WalletBalance } from '../entities/CurrencyBalance.entity';
 import { Beneficiary } from '../entities/Beneficiary.entity';
 import { Transaction } from '../entities/Transaction.entity';
 import { Escrow } from '../entities/Escrow.entity';
@@ -37,7 +37,7 @@ export const AppDataSource = new DataSource({
     User,
     KYCDocument,
     Wallet,
-    CurrencyBalance,
+    WalletBalance,
     Beneficiary,
     Transaction,
     Escrow,

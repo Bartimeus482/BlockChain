@@ -1,17 +1,16 @@
-import {Entity,PrimaryGeneratedColumn,Column,CreateDateColumn,UpdateDateColumn,
+import {
+  Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn,
   ManyToOne,
   OneToMany,
   JoinColumn,
-  Index
+  Index, OneToOne
 } from 'typeorm';
 import { User } from './User.entity';
-import { WalletType, WalletStatus } from './enums';
-import { CurrencyBalance } from './CurrencyBalance.entity';
+import { WalletBalance} from './CurrencyBalance.entity';
 import { Transaction } from './Transaction.entity';
+import {WalletStatus, WalletType} from "../types/contrats";
 
 @Entity('wallets')
-@Index(['owner'])
-@Index(['status'])
 export class Wallet {
   @PrimaryGeneratedColumn('uuid')
   id!: number;
@@ -21,23 +20,24 @@ export class Wallet {
 
   @Column()
   owner!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @ManyToOne(() => User, (user) => user.wallets, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'owner' })
+  @JoinColumn({ name: 'userId' })
   user!: User;
+
+  @Column()
+  address!: string;
+
+  @Column({ type: 'text' })
+  privateKeyEncrypted!: string;
 
   @Column()
   label!: string;
 
   @Column({type: 'enum',enum: WalletType,name: 'wallet_type'})
   walletType!: WalletType;
-
-  @Column()
-  currency!: string;
-
-  // Balances
-  @Column({ type: 'decimal', precision: 20, scale: 8, default: 0 })
-  balance!: string;
 
   // Limites
   @Column({type: 'decimal',precision: 20,scale: 8,default: 0,name: 'daily_spent_limit'})
@@ -56,10 +56,6 @@ export class Wallet {
   @Column({ name: 'is_default', default: false })
   isDefault!: boolean;
 
-  // Métadonnées
-  @Column({ type: 'json', nullable: true })
-  metadata?: Record<string, any>;
-
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 
@@ -70,8 +66,8 @@ export class Wallet {
   lastActivity!: Date;
 
   // Relations
-  @OneToMany(() => CurrencyBalance, (balance) => balance.wallet)
-  currencyBalances!: CurrencyBalance[];
+  @OneToOne(() => WalletBalance, (balance) => balance.wallet)
+  balances!: WalletBalance;
 
   @OneToMany(() => Transaction, (transaction) => transaction.fromWallet)
   transactionsFrom!: Transaction[];

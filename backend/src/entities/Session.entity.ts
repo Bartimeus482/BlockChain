@@ -13,7 +13,7 @@ import { User } from './User.entity';
 @Index(['userId'])
 @Index(['expiresAt'])
 export class Session {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn()
   id!: number;
 
   @Column({ name: 'user_id' })

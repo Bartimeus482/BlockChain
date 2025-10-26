@@ -1,6 +1,5 @@
-import { ApiResponse, CreateEscrowRequest, EscrowData, ReleaseEscrowRequest, TransactionResult } from "../types/contrats";
 import { BlockchainService } from "./BlockchainService";
-
+/*
 export class EscrowService {
   constructor(private blockchain: BlockchainService) {}
 
@@ -103,3 +102,4 @@ export class EscrowService {
     }
   }
 }
+*/

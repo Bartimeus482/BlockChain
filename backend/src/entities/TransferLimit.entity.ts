@@ -14,7 +14,7 @@ import { User } from './User.entity';
 @Unique(['userId', 'period', 'periodStart'])
 @Index(['userId'])
 export class TransferLimit {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn()
   id!: number;
 
   @Column({ name: 'user_id' })

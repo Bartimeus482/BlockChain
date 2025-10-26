@@ -17,7 +17,6 @@ import { NotificationType } from './enums';
 export class Notification {
   @PrimaryGeneratedColumn()
   id!: number;
-
   @Column({ name: 'user_id' })
   userId!: number;
 

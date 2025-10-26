@@ -54,6 +54,7 @@ export class BlockchainService {
             return until <= now;
         });
 
+        // Si aucun provider "actif", on retente avec toutes les urls (on évite de staller l'app)
         const finalUrls = activeUrls.length ? activeUrls : urls;
 
         // 🧩 Création des providers avec timeout manuel
@@ -214,7 +215,7 @@ export class BlockchainService {
 
         this.contracts = {
             testToken: new Contract(CONTRACT_ADDRESSES.testToken, ABIS.TestToken, signerOrProvider),
-            userManager: new Contract(CONTRACT_ADDRESSES.userManager, ABIS.UserManager.abi, signerOrProvider),
+            userManager: new Contract(CONTRACT_ADDRESSES.userManager, ABIS.UserManager, signerOrProvider),
             multiWallet: new Contract(CONTRACT_ADDRESSES.multiWallet, ABIS.MultiWallet, signerOrProvider),
             treasury: new Contract(CONTRACT_ADDRESSES.treasury, ABIS.TreasuryContract, signerOrProvider),
             exchange: new Contract(CONTRACT_ADDRESSES.exchange, ABIS.ExchangeContract, signerOrProvider),

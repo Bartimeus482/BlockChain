@@ -4,9 +4,8 @@ import dotenv from 'dotenv';
 import { databaseInitializer } from './config/database.init';
 //import { blockchainInitializer } from './config/blockchain.init';
 import app from './app';
-import { authRouter } from './routes/auth.route';
-import { Wallet } from "ethers";
 import {userRouter} from "./routes/user.route";
+import {walletRouter} from "./routes/wallets.route";
 import { exchangeRouter } from './routes/exchange.routes';
 import { treasuryRouter } from './routes/treasury.routes';
 
@@ -25,6 +24,8 @@ app.use(express.json({ limit: '10mb' }));
 //app.use(express.urlencoded({ extended: true }));
 
 
+app.use('/api/users', userRouter)
+app.use('/api/wallets', walletRouter)
 // Routes business principales
 app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter);
