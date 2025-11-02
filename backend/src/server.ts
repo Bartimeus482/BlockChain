@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { databaseInitializer } from './config/database.init';
-//import { blockchainInitializer } from './config/blockchain.init';
 import app from './app';
 import {userRouter} from "./routes/user.route";
 import {walletRouter} from "./routes/wallets.route";
@@ -27,8 +26,6 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/users', userRouter)
 app.use('/api/wallets', walletRouter)
 // Routes business principales
-app.use('/api/auth', authRouter);
-app.use('/api/users', userRouter);
 app.use('/api/exchange', exchangeRouter);
 app.use('/api/treasury', treasuryRouter);
 

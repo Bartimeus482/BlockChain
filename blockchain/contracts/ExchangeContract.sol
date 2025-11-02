@@ -5,6 +5,10 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./TreasuryContract.sol";
 
+interface ITreasury {
+    function depositFees(address from, uint256 amount) external;
+}
+
 contract ExchangeContract is Ownable {
     mapping(string => uint256) private exchangeRates;
     mapping(string => uint256) private spreads;

@@ -477,4 +477,102 @@ export class WalletController {
             });
         }
     };
+
+    getUserCurrencies = async (req: Request, res: Response) => {
+        console.log('hector');
+        try {
+            const { address } = req.params;
+            console.log('address', address);
+            const result = await this.walletService.getUserCurrencies(address);
+            res.json(result);
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    getUserBalance = async (req: Request, res: Response) => {
+        console.log('beri');
+        try {
+            const { address, currency } = req.params;
+            console.log('address', address);
+            console.log('currency', currency);
+            const result = await this.walletService.getUserBalance(address, currency);
+            res.json({ currency, balance: result });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    deposit = async (req: Request, res: Response) => {
+        try {
+            const { walletId, currency, amount } = req.body;
+            const tx = await this.walletService.deposit(walletId, currency, amount);
+            res.json({ txHash: tx });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    convert=async (req: Request, res: Response) => {
+        try{
+            //const { walletId } = req.params;
+            const {walletId,fromCurrency, toCurrency, amount} = req.body;
+            const tx = await this.walletService.convert(parseInt(walletId), fromCurrency, toCurrency, amount);
+            res.json({ txHash: tx });
+        }catch(err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    transfer = async (req: Request, res: Response) => {
+        try {
+            const { walletId, toAddress, currency, amount } = req.body;
+            const txHash = await this.walletService.transfer(walletId, toAddress, currency, amount);
+            res.json({ txHash });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    //Lire les taux
+   getExchangeRate = async (req: Request, res: Response) => {
+        try {
+            const { currency } = req.params;
+            const rate = await this.walletService.getExchangeRate(currency);
+            res.json({ currency, rate });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    //Configurer un taux (admin)
+    setExchangeRate = async (req: Request, res: Response) => {
+        try {
+            const { currency, rate } = req.body;
+            const txHash = await this.walletService.setExchangeRate(currency, rate);
+            res.json({ txHash });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    //Lire / définir le spread
+    getSpread = async (req: Request, res: Response) => {
+        try {
+            const { currency } = req.params;
+            const spread = await this.walletService.getSpread(currency);
+            res.json({ currency, spread });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+    setSpread = async (req: Request, res: Response) => {
+        try {
+            const { currency, bps } = req.body;
+            const txHash = await this.walletService.setSpread(currency, bps);
+            res.json({ txHash });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
 }

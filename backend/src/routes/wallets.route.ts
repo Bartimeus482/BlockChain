@@ -870,4 +870,17 @@ router.put('/:walletId/label', walletController.updateWalletLabel);
  */
 router.post('/:walletId/export-key', walletController.exportPrivateKey);
 
+router.get("/:address/currencies", walletController.getUserCurrencies); // NO
+router.get("/users/:address/balance/:currency", walletController.getUserBalance);// OK
+router.post("/deposit", walletController.deposit); // OK
+router.post("/convert", walletController.convert); // OK
+router.post("/transfer", walletController.transfer);
+
+// --- ADMIN ROUTES ---
+router.get("/rate/:currency", walletController.getExchangeRate);
+router.post("/rate", walletController.setExchangeRate); // OK
+router.get("/spread/:currency", walletController.getSpread);
+router.post("/spread", walletController.setSpread);
+
+
 export { router as walletRouter };

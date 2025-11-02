@@ -15,7 +15,6 @@ export const authMiddleware = (req: Request, res: Response, next: NextFunction) 
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET || "dev-secret");
-        console.log("decoded",decoded);
         if (!isUserPayload(decoded)) {
             return res.status(401).json({ error: "Invalid token payload" });
         }

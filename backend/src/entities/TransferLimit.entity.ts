@@ -25,7 +25,7 @@ export class TransferLimit {
   user!: User;
 
   @Column()
-  period!: string; // 'daily', 'monthly'
+  period!: string;
 
   @Column({ name: 'period_start', type: 'timestamp' })
   periodStart!: Date;

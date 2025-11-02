@@ -4,7 +4,7 @@ import { BlockchainService } from "./BlockchainService";
 export class ExchangeService {
   constructor(private blockchain: BlockchainService) { }
 
-  async setExchangeRate(request: SetExchangeRateRequest): Promise<ApiResponse<TransactionResult>> {
+  async setExchangeRate(request: SetExchangeRateRequest) {
     try {
       // Définir le taux
       const rateResult = await this.blockchain.executeTransaction(
@@ -39,7 +39,7 @@ export class ExchangeService {
     }
   }
 
-  async convertToToken(request: ConvertRequest): Promise<ApiResponse<TransactionResult>> {
+  async convertToToken(request: ConvertRequest) {
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.exchange,
@@ -66,7 +66,7 @@ export class ExchangeService {
     }
   }
 
-  async convertFromToken(request: ConvertRequest): Promise<ApiResponse<TransactionResult>> {
+  async convertFromToken(request: ConvertRequest){
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.exchange,

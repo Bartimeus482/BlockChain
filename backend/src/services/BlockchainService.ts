@@ -97,7 +97,6 @@ export class BlockchainService {
             throw new Error('Signer required for transactions');
         }
 
-        // Connecter le contrat au signer avant toute opération
         const contractWithSigner = contract.connect(this.signer);
         const maxRetries = 3;
         let lastError: any;
@@ -275,15 +274,7 @@ export class BlockchainService {
         return ethers.formatEther(balance);
     }
 
-    parseEther(value: string): bigint {
-        return ethers.parseEther(value);
-    }
-
-    formatEther(value: bigint): string {
-        return ethers.formatEther(value);
-    }
-
-    keccak256(data: string): string {
-        return ethers.keccak256(ethers.toUtf8Bytes(data));
-    }
+    parseEther(value: string): bigint {return ethers.parseEther(value);}
+    formatEther(value: bigint): string {return ethers.formatEther(value);}
+    keccak256(data: string): string {return ethers.keccak256(ethers.toUtf8Bytes(data));}
 }

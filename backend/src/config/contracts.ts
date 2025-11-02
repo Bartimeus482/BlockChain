@@ -1,6 +1,5 @@
 import { ContractAddresses } from "../types/contrats";
 import ExchangeContract from "../abis/ExchangeContract.json";
-import {ContractAddresses} from "../types/contrats";
 import dotenv from 'dotenv';
 import {ethers} from "ethers";
 
@@ -146,13 +145,13 @@ export const ABIS = {
     ],
 
   ExchangeContract: ExchangeContract.abi,
-    ExchangeContract: [
-        "function setExchangeRate(string currency, uint256 rate)",
-        "function setSpread(string currency, uint256 spreadBps)",
-        "function convertToToken(string currency, uint256 amountInCurrency) returns (uint256)",
-        "function convertFromToken(string currency, uint256 amountInToken) returns (uint256)",
-        "event Conversion(string fromCurrency, string toCurrency, uint256 amountIn, uint256 amountOut, uint256 fee)"
-    ],
+    // ExchangeContract: [
+    //     "function setExchangeRate(string currency, uint256 rate)",
+    //     "function setSpread(string currency, uint256 spreadBps)",
+    //     "function convertToToken(string currency, uint256 amountInCurrency) returns (uint256)",
+    //     "function convertFromToken(string currency, uint256 amountInToken) returns (uint256)",
+    //     "event Conversion(string fromCurrency, string toCurrency, uint256 amountIn, uint256 amountOut, uint256 fee)"
+    // ],
 
     EscrowServiceOTP: [
         "function createEscrow(address receiver, uint256 amount, bytes32 secretHash) returns (uint256)",

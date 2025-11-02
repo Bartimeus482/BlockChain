@@ -339,6 +339,7 @@ export interface BatchCreateUsersResult {
     error: string;
   }[];
 }
+import { BigNumberish } from 'ethers';
 
 // ========== EXPORT TYPES ==========
 
@@ -385,4 +386,23 @@ export interface AuditFilter {
   toBlock?: number;
   fromDate?: number;
   toDate?: number;
+}
+
+export interface TransactionResult {
+  hash: string;
+  blockNumber?: number;
+  gasUsed?: BigNumberish;
+  status?: number;
+}
+
+export interface SetExchangeRateRequest {
+  currency: string;
+  rate: BigNumberish;
+  spreadBps: BigNumberish;
+}
+
+export interface ConvertRequest {
+  currency: string;
+  amount: BigNumberish;
+  fromToken?: boolean;
 }

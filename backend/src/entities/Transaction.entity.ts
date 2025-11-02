@@ -36,8 +36,6 @@ export class Transaction {
   @Column({ name: 'sender_id' })
   senderId!: number;
 
-  @Column({ name: 'sender_id', type: 'int' })
-  senderId!: number;
 
   @ManyToOne(() => User, (user) => user.sentTransactions)
   @JoinColumn({ name: 'sender_id' })
@@ -45,15 +43,11 @@ export class Transaction {
 
   @Column({ name: 'from_wallet_id', nullable: true })
   fromWalletId?: number;
-  @Column({ name: 'from_wallet_id', type: 'int', nullable: true })
-  fromWalletId?: number;
 
   @ManyToOne(() => Wallet, (wallet) => wallet.transactionsFrom)
   @JoinColumn({ name: 'from_wallet_id' })
   fromWallet?: Wallet;
 
-  @Column({ name: 'to_wallet_id', nullable: true })
-  toWalletId?: number;
   @Column({ name: 'receiver_id', type: 'int', nullable: true })
   receiverId?: number;
 
@@ -68,8 +62,6 @@ export class Transaction {
   @JoinColumn({ name: 'to_wallet_id' })
   toWallet?: Wallet;
 
-  @Column({ name: 'beneficiary_id', type: 'int', nullable: true })
-  beneficiaryId?: number;
   @Column({ name: 'beneficiary_id', nullable: true })
   beneficiaryId?: number;
 

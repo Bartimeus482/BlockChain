@@ -12,14 +12,6 @@ import {WalletStatus, WalletType} from "../types/contrats";
 
 @Entity('wallets')
 export class Wallet {
-  @PrimaryGeneratedColumn('uuid')
-  id!: number;
-
-  @Column({ name: 'wallet_id', type: 'bigint', unique: true })
-  walletId!: number; // Smart contract ID
-
-  @Column()
-  owner!: string;
   @PrimaryGeneratedColumn()
   id!: number;
 
