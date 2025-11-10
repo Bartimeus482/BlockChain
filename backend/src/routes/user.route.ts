@@ -5,10 +5,20 @@ import {authMiddleware} from "../middleware/auth.middleware";
 const router = Router();
 const userController = new UserController();
 
+// ajout de tags Swagger pour la documentation
+/**
+ * @swagger
+ * tags:
+ *   name: Users
+ *   description: Gestion des utilisateurs
+ */
+
 /**
  * @swagger
  * /api/users/id/{userId}:
  *   get:
+ *     tags:
+ *       - Users
  *     summary: Récupérer les informations d'un utilisateur par son userId
  *     description: Récupère les informations complètes d'un utilisateur à partir de son identifiant unique (bytes32)
  *     operationId: getUserInfoById
@@ -62,10 +72,13 @@ const userController = new UserController();
  *         description: Erreur serveur
  */
 router.get('/id/:userId', userController.getUserById);
+
 /**
  * @swagger
  * /api/users/wallet/{address}/login-status:
  *   get:
+ *     tags:
+ *       - Users
  *     summary: Vérifier le statut de connexion d'un utilisateur
  *     description: Vérifie si un utilisateur est connecté et récupère les informations de sa session active
  *     operationId: checkLoginStatus
@@ -118,6 +131,8 @@ router.get('/wallet/:address/login-status', userController.checkLoginStatus);
  * @swagger
  * /api/users:
  *   get:
+ *     tags:
+ *       - Users
  *     summary: Récupérer tous les utilisateurs avec pagination
  *     description: Récupère une liste paginée de tous les identifiants utilisateurs (userIds)
  *     operationId: getAllUsers
@@ -173,6 +188,8 @@ router.get('/', userController.getAllUsers);
  * @swagger
  * /api/users/create:
  *   post:
+ *     tags:
+ *       - Users
  *     summary: Créer un utilisateur sans wallet
  *     description: |
  *       Crée un nouvel utilisateur sur la blockchain sans wallet associé.
@@ -252,6 +269,8 @@ router.post('/create', userController.createUserFor);
  * @swagger
  * /api/users/login:
  *   post:
+ *     tags:
+ *       - Users
  *     summary: Connexion d'un utilisateur
  *     description: |
  *       Authentifie un utilisateur avec son email et mot de passe.
@@ -271,16 +290,16 @@ router.post('/create', userController.createUserFor);
  *               email:
  *                 type: string
  *                 format: email
- *                 example: "john.doe@example.com"
+ *                 example: "hector.adjakpa@gmail.com"
  *               password:
  *                 type: string
- *                 example: "SecurePass123!"
+ *                 example: "Hector01"
  *           examples:
  *             standard:
  *               summary: Login standard
  *               value:
- *                 email: "john.doe@example.com"
- *                 password: "SecurePass123!"
+ *                 email: "hector.adjakpa@gmail.com"
+ *                 password: "Hector01"
  *     responses:
  *       '200':
  *         description: Connexion réussie
@@ -316,6 +335,8 @@ router.post('/login', userController.login);
  * @swagger
  * /api/users/logout:
  *   post:
+ *     tags:
+ *       - Users
  *     summary: Déconnexion d'un utilisateur
  *     description: Ferme la session active de l'utilisateur sur la blockchain
  *     operationId: logout
@@ -356,6 +377,8 @@ router.post('/logout', userController.logout);
  * @swagger
  * /api/users/change-password:
  *   put:
+ *     tags:
+ *       - Users
  *     summary: Changer le mot de passe
  *     description: |
  *       Permet à un utilisateur authentifié de changer son mot de passe.
@@ -517,6 +540,8 @@ router.put('/change-password', authMiddleware, userController.changePassword);
  * @swagger
  * /api/users:
  *   put:
+ *     tags:
+ *       - Users
  *     summary: Mettre à jour les informations utilisateur
  *     description: |
  *       Permet à un utilisateur connecté de mettre à jour son email, pays et métadonnées.
@@ -583,6 +608,8 @@ router.put('/', userController.updateUserInfo);
  * @swagger
  * /api/users/id/{userId}/deactivate:
  *   put:
+ *     tags:
+ *       - Users
  *     summary: Désactiver un utilisateur
  *     description: |
  *       Désactive le compte d'un utilisateur. L'utilisateur ne pourra plus se connecter
@@ -632,6 +659,8 @@ router.put('/id/:userId/deactivate', userController.deactivateUser);
  * @swagger
  * /api/users/id/{userId}/reactivate:
  *   put:
+ *     tags:
+ *       - Users
  *     summary: Réactiver un utilisateur
  *     description: |
  *       Réactive le compte d'un utilisateur précédemment désactivé.
@@ -680,6 +709,8 @@ router.put('/id/:userId/reactivate', userController.reactivateUser);
  * @swagger
  * /api/users/id/{userId}/unlock:
  *   put:
+ *     tags:
+ *       - Users
  *     summary: Débloquer un compte utilisateur
  *     description: |
  *       Réinitialise les tentatives de connexion échouées et débloque le compte.
@@ -729,6 +760,8 @@ router.put('/id/:userId/unlock', userController.unlockAccount);
  * @swagger
  * /api/users/account-creator:
  *   post:
+ *     tags:
+ *       - Users
  *     summary: Ajouter/retirer un account creator
  *     description: |
  *       Autorise ou révoque les droits de création de compte pour une adresse.
@@ -786,6 +819,8 @@ router.put('/id/:userId/unlock', userController.unlockAccount);
  * @swagger
  * /api/users/pause:
  *   post:
+ *     tags:
+ *       - Users
  *     summary: Mettre en pause le contrat
  *     description: |
  *       Suspend toutes les opérations sur le contrat en cas d'urgence.
@@ -827,6 +862,8 @@ router.post('/pause', userController.pauseContract);
  * @swagger
  * /api/users/unpause:
  *   post:
+ *     tags:
+ *       - Users
  *     summary: Reprendre le contrat
  *     description: |
  *       Réactive le contrat après une pause d'urgence.

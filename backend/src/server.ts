@@ -5,14 +5,13 @@ import { databaseInitializer } from './config/database.init';
 import app from './app';
 import {userRouter} from "./routes/user.route";
 import {walletRouter} from "./routes/wallets.route";
-import { exchangeRouter } from './routes/exchange.routes';
+//import { exchangeRouter } from './routes/exchange.routes';
 import { treasuryRouter } from './routes/treasury.routes';
 
 dotenv.config();
 
 const PORT = process.env.PORT || 3001;
 
-// Middleware
 app.use(cors({
   origin: process.env.CORS_ORIGIN || '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
@@ -26,23 +25,14 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/users', userRouter)
 app.use('/api/wallets', walletRouter)
 // Routes business principales
-app.use('/api/exchange', exchangeRouter);
 app.use('/api/treasury', treasuryRouter);
 
 
-// Fonction de démarrage du serveur
 const startServer = async () => {
   try {
-    // 1. Initialiser la base de données
     await databaseInitializer.initialize();
-
-    // 2. Initialiser le service blockchain
-    //await blockchainInitializer.initialize();
-
-    // 3. Démarrer le serveur HTTP
     const server = app.listen(PORT, () => {});
 
-    // Gestion de l'arrêt propre
     const gracefulShutdown = async (signal: string) => {
       console.log(`\n${signal} reçu, arrêt en cours...`);
       
@@ -53,7 +43,6 @@ const startServer = async () => {
           console.log('Serveur HTTP arrêté');
         }
         
-        // Fermer les connexions
         try {
           await databaseInitializer.close();
         } catch (error) {

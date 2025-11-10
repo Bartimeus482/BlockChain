@@ -10,21 +10,32 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
         bytes32[] currencies;
     }
 
-    mapping(address => Wallet)  private userWallets;
+    mapping(address => Wallet) private userWallets;
     mapping(bytes32 => uint256) public exchangeRates; // keccak("EUR") -> 1200 (base 1 USDT)
-    mapping(bytes32 => uint256) public spreads;       // marge en bps (100 = 1%)
+    mapping(bytes32 => uint256) public spreads; // marge en bps (100 = 1%)
     uint256 public transferFeeBps = 50; // 0.5% de frais de transfert
     address public treasury;
 
     event Deposit(address indexed user, string currency, uint256 amount);
     event Withdraw(address indexed user, string currency, uint256 amount);
-    event Conversion(address indexed user, string fromCurrency, string toCurrency, uint256 amountIn, uint256 amountOut);
-    event Transfer(address indexed from, address indexed to, string currency, uint256 amount, uint256 fee);
+    event Conversion(
+        address indexed user,
+        string fromCurrency,
+        string toCurrency,
+        uint256 amountIn,
+        uint256 amountOut
+    );
+    event Transfer(
+        address indexed from,
+        address indexed to,
+        string currency,
+        uint256 amount,
+        uint256 fee
+    );
 
-    constructor(address _treasury) Ownable(msg.sender){
+    constructor(address _treasury) Ownable(msg.sender) {
         treasury = _treasury;
     }
-    
 
     // --- DEPOT ---
     function deposit(string memory currency, uint256 amount) external {
@@ -32,16 +43,31 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
         Wallet storage w = userWallets[msg.sender];
 
         // Si première fois qu’on voit cette devise, on la stocke dans la liste
-        if (w.balances[key] == 0) {
-            w.currencies.push(key);
+        // if (w.balances[key] == 0) {
+        //     w.currencies.push(key);
+        // }
+
+        bool exists = false;
+        for (uint256 i = 0; i < w.currencies.length; i++) {
+            if (w.currencies[i] == key) {
+                exists = true;
+                break;
+            }
         }
 
+        // Si elle n’existe pas encore, on l’ajoute
+        if (!exists) {
+            w.currencies.push(key);
+        }
         w.balances[key] += amount;
         emit Deposit(msg.sender, currency, amount);
     }
 
     // --- RETRAIT ---
-     function withdraw(string memory currency, uint256 amount) external nonReentrant {
+    function withdraw(
+        string memory currency,
+        uint256 amount
+    ) external nonReentrant {
         bytes32 key = keccak256(abi.encodePacked(currency));
         Wallet storage w = userWallets[msg.sender];
 
@@ -52,12 +78,19 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     }
 
     // --- Conversion ---
-    function convert(string memory fromCurrency, string memory toCurrency, uint256 amountIn) external nonReentrant {
+    function convert(
+        string memory fromCurrency,
+        string memory toCurrency,
+        uint256 amountIn
+    ) external nonReentrant {
         bytes32 fromKey = keccak256(abi.encodePacked(fromCurrency));
         bytes32 toKey = keccak256(abi.encodePacked(toCurrency));
 
         require(exchangeRates[toKey] > 0, "Taux manquant");
-        require(userWallets[msg.sender].balances[fromKey] >= amountIn, "Solde insuffisant");
+        require(
+            userWallets[msg.sender].balances[fromKey] >= amountIn,
+            "Solde insuffisant"
+        );
 
         userWallets[msg.sender].balances[fromKey] -= amountIn;
 
@@ -67,17 +100,30 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
 
         userWallets[msg.sender].balances[toKey] += amountOut;
 
-        emit Conversion(msg.sender, fromCurrency, toCurrency, amountIn, amountOut);
+        emit Conversion(
+            msg.sender,
+            fromCurrency,
+            toCurrency,
+            amountIn,
+            amountOut
+        );
     }
 
     // --- Transfert entre utilisateurs ---
-    function transferTo(address to, string memory currency, uint256 amount) external nonReentrant {
+    function transferTo(
+        address to,
+        string memory currency,
+        uint256 amount
+    ) external nonReentrant {
         bytes32 key = keccak256(abi.encodePacked(currency));
 
         Wallet storage sender = userWallets[msg.sender];
         Wallet storage receiver = userWallets[to];
 
-        require(userWallets[msg.sender].balances[key] >= amount, "Solde insuffisant");
+        require(
+            userWallets[msg.sender].balances[key] >= amount,
+            "Solde insuffisant"
+        );
         require(to != address(0), "Adresse invalide");
 
         uint256 fee = (amount * transferFeeBps) / 10000;
@@ -95,15 +141,21 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     }
 
     // --- Lecture ---
-    function getBalance(address user, string memory currency) external view returns (uint256) {
-        return userWallets[user].balances[keccak256(abi.encodePacked(currency))];
+    function getBalance(
+        address user,
+        string memory currency
+    ) external view returns (uint256) {
+        return
+            userWallets[user].balances[keccak256(abi.encodePacked(currency))];
     }
 
     // --- NOUVELLE FONCTION : LISTE TOUTES LES DEVISES ET SOLDES D’UN UTILISATEUR ---
-    function getUserCurrencies(address user)
-    external
-    view
-    returns (bytes32[] memory currencies, uint256[] memory balances)
+    function getUserCurrencies(
+        address user
+    )
+        external
+        view
+        returns (bytes32[] memory currencies, uint256[] memory balances)
     {
         Wallet storage w = userWallets[user];
         uint256 len = w.currencies.length;
@@ -120,9 +172,10 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
         return (currencies, balances);
     }
 
-
     // --- Convertir bytes32 en string pour affichage propre ---
-    function bytes32ToString(bytes32 _bytes32) private pure returns (string memory) {
+    function bytes32ToString(
+        bytes32 _bytes32
+    ) private pure returns (string memory) {
         uint8 i = 0;
         while (i < 32 && _bytes32[i] != 0) {
             i++;
@@ -135,7 +188,10 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     }
 
     // --- ADMIN : CONFIGURATION DES TAUX ---
-    function setExchangeRate(string memory currency, uint256 rate) external onlyOwner {
+    function setExchangeRate(
+        string memory currency,
+        uint256 rate
+    ) external onlyOwner {
         require(rate > 0, "Taux invalide");
         exchangeRates[keccak256(abi.encodePacked(currency))] = rate;
     }
@@ -143,5 +199,4 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     function setSpread(string memory currency, uint256 bps) external onlyOwner {
         spreads[keccak256(abi.encodePacked(currency))] = bps;
     }
-
 }

@@ -121,6 +121,7 @@ export class UserController {
             });
         }
     };
+    
     getAllUsers = async (req: Request, res: Response) => {
         try {
             const offset = parseInt(req.query.offset as string) || 0;

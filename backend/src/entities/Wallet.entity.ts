@@ -58,8 +58,8 @@ export class Wallet {
   lastActivity!: Date;
 
   // Relations
-  @OneToOne(() => WalletBalance, (balance) => balance.wallet)
-  balances!: WalletBalance;
+  @OneToMany(() => WalletBalance, (balance) => balance.wallet)
+  balances!: WalletBalance[];
 
   @OneToMany(() => Transaction, (transaction) => transaction.fromWallet)
   transactionsFrom!: Transaction[];

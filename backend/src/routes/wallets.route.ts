@@ -1,4 +1,3 @@
-// src/routes/wallet.route.ts
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.middleware';
 import {WalletController} from "../controllers/WalletController";
@@ -6,7 +5,6 @@ import {WalletController} from "../controllers/WalletController";
 const router = Router();
 const walletController = new WalletController();
 
-// Toutes les routes nécessitent une authentification
 router.use(authMiddleware);
 
 /**
@@ -148,11 +146,18 @@ router.use(authMiddleware);
 
 /**
  * @swagger
+ * tags:
+ *   name: Wallets
+ *   description: Gestion des wallets sur la blockchain
+ */
+
+/**
+ * @swagger
  * /api/wallets:
  *   post:
  *     tags:
  *       - Wallets
- *     summary: Créer un nouveau wallet
+ *     summary: Créer un nouveau wallet -> C'EST OK
  *     description: |
  *       Crée un nouveau wallet blockchain pour l'utilisateur spécifié.
  *
@@ -301,7 +306,7 @@ router.use(authMiddleware);
  *                   type: string
  *                   example: "Internal server error"
  */
-router.post('/', walletController.createWallet);
+router.post('/', walletController.createWallet); // OK
 
 /**
  * @swagger
@@ -309,7 +314,7 @@ router.post('/', walletController.createWallet);
  *   get:
  *     tags:
  *       - Wallets
- *     summary: Récupérer tous les wallets de l'utilisateur
+ *     summary: Récupérer tous les wallets de l'utilisateur  -> C'EST OK
  *     description: |
  *       Retourne la liste complète des wallets appartenant à l'utilisateur authentifié.
  *
@@ -384,7 +389,7 @@ router.post('/', walletController.createWallet);
  *       '500':
  *         description: Erreur serveur
  */
-router.get('/', walletController.getUserWallets);
+router.get('/', walletController.getUserWallets); // OK
 
 /**
  * @swagger
@@ -392,7 +397,7 @@ router.get('/', walletController.getUserWallets);
  *   get:
  *     tags:
  *       - Wallets
- *     summary: Récupérer les détails d'un wallet spécifique
+ *     summary: Récupérer les détails d'un wallet spécifique  -> C'EST OK
  *     description: |
  *       Retourne les informations détaillées d'un wallet.
  *       L'utilisateur ne peut accéder qu'à ses propres wallets.
@@ -437,15 +442,15 @@ router.get('/', walletController.getUserWallets);
  *       '500':
  *         description: Erreur serveur
  */
-router.get('/:walletId', walletController.getWalletById);
+router.get('/:walletId', walletController.getWalletById); // OK
 
 /**
  * @swagger
- * /api/wallets/{walletId}/balance/{currency}:
+ * /api/wallets/users/{address}/balance/{currency}:
  *   get:
  *     tags:
  *       - Wallets
- *     summary: Récupérer le solde d'un wallet pour une devise
+ *     summary: Récupérer le solde d'un wallet pour une devise  -> C'EST OK
  *     description: |
  *       Retourne le solde d'un wallet pour une devise spécifique.
  *
@@ -456,13 +461,13 @@ router.get('/:walletId', walletController.getWalletById);
  *     security:
  *       - BearerAuth: []
  *     parameters:
- *       - name: walletId
+ *       - name: address
  *         in: path
  *         required: true
- *         description: ID du wallet
+ *         description: Adresse du wallet
  *         schema:
- *           type: integer
- *           example: 1
+ *           type: string
+ *           example: "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
  *       - name: currency
  *         in: path
  *         required: true
@@ -520,7 +525,7 @@ router.get('/:walletId', walletController.getWalletById);
  *       '500':
  *         description: Erreur serveur
  */
-router.get('/:walletId/balance/:currency', walletController.getWalletBalance);
+router.get('/:walletId/balance/:currency', walletController.getWalletBalance); // OK
 
 /**
  * @swagger
@@ -627,7 +632,7 @@ router.get('/:walletId/balance/:currency', walletController.getWalletBalance);
  *       '404':
  *         description: Wallet non trouvé
  *       '500':
- *         description: Erreur serveur (ex: solde insuffisant)
+ *         description: "Erreur serveur (ex: solde insuffisant)"
  *         content:
  *           application/json:
  *             schema:
@@ -640,7 +645,7 @@ router.get('/:walletId/balance/:currency', walletController.getWalletBalance);
  *                   type: string
  *                   example: "Insufficient balance"
  */
-router.put('/:walletId/balance', walletController.updateBalance);
+router.put('/:walletId/balance', walletController.updateBalance); // OK
 
 /**
  * @swagger
@@ -648,7 +653,7 @@ router.put('/:walletId/balance', walletController.updateBalance);
  *   put:
  *     tags:
  *       - Wallets
- *     summary: Définir un wallet comme wallet par défaut
+ *     summary: Définir un wallet comme wallet par défaut   -> C'EST OK
  *     description: |
  *       Marque un wallet comme wallet par défaut de l'utilisateur.
  *       Le wallet par défaut est utilisé pour les opérations rapides.
@@ -696,7 +701,7 @@ router.put('/:walletId/balance', walletController.updateBalance);
  *       '500':
  *         description: Erreur serveur
  */
-router.put('/:walletId/set-default', walletController.setDefaultWallet);
+router.put('/:walletId/set-default', walletController.setDefaultWallet); // OK
 
 /**
  * @swagger
@@ -704,7 +709,7 @@ router.put('/:walletId/set-default', walletController.setDefaultWallet);
  *   put:
  *     tags:
  *       - Wallets
- *     summary: Mettre à jour le nom d'un wallet
+ *     summary: Mettre à jour le nom d'un wallet   -> C'EST OK
  *     description: |
  *       Permet de renommer un wallet pour une meilleure organisation.
  *
@@ -775,7 +780,7 @@ router.put('/:walletId/set-default', walletController.setDefaultWallet);
  *       '500':
  *         description: Erreur serveur
  */
-router.put('/:walletId/label', walletController.updateWalletLabel);
+router.put('/:walletId/label', walletController.updateWalletLabel);     // OK
 
 /**
  * @swagger
@@ -783,7 +788,7 @@ router.put('/:walletId/label', walletController.updateWalletLabel);
  *   post:
  *     tags:
  *       - Wallets
- *     summary: Exporter la clé privée d'un wallet
+ *     summary: Exporter la clé privée d'un wallet   -> C'EST OK
  *     description: |
  *       **⚠️ OPÉRATION TRÈS SENSIBLE ⚠️**
  *
@@ -868,19 +873,447 @@ router.put('/:walletId/label', walletController.updateWalletLabel);
  *       '500':
  *         description: Erreur serveur
  */
-router.post('/:walletId/export-key', walletController.exportPrivateKey);
+router.post('/:walletId/export-key', walletController.exportPrivateKey); // OK
 
-router.get("/:address/currencies", walletController.getUserCurrencies); // NO
+/**
+ * @swagger
+ * /api/wallets/{address}/currencies:
+ *   get:
+ *     tags:
+ *       - Wallets
+ *     summary: Récupérer les devises et soldes blockchain d'un utilisateur -> C'EST OK
+ *     description: |
+ *       Interroge le contrat intelligent pour lister toutes les devises et soldes du wallet utilisateur.
+ *
+ *       **Informations :**
+ *       - Les montants proviennent directement du smart contract `MultiWalletExchange`
+ *       - Les soldes sont exprimés en unités standardisées (18 décimales)
+ *     operationId: getUserCurrencies
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: address
+ *         in: path
+ *         required: true
+ *         description: Adresse Ethereum du wallet
+ *         schema:
+ *           type: string
+ *           example: "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
+ *     responses:
+ *       '200':
+ *         description: Liste des devises et soldes récupérés avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/WalletBalance'
+ *       '400':
+ *         description: Adresse invalide
+ *       '404':
+ *         description: Wallet introuvable
+ *       '500':
+ *         description: Erreur côté blockchain
+ */
+router.get("/:address/currencies", walletController.getUserCurrencies); // OK
+
+/**
+ * @swagger
+ * /api/wallets/users/{address}/balance/{currency}:
+ *   get:
+ *     tags:
+ *       - Wallets
+ *     summary: Obtenir le solde d'une devise spécifique sur la blockchain
+ *     description: |
+ *       Récupère le solde actuel d'une devise donnée pour une adresse utilisateur via le contrat intelligent.
+ *     operationId: getUserBalance
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: address
+ *         in: path
+ *         required: true
+ *         description: Adresse Ethereum de l'utilisateur
+ *         schema:
+ *           type: string
+ *           example: "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
+ *       - name: currency
+ *         in: path
+ *         required: true
+ *         description: "Code de la devise (ex: XAF, EUR, USD)"
+ *         schema:
+ *           type: string
+ *           example: "EUR"
+ *     responses:
+ *       '200':
+ *         description: Solde récupéré avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/WalletBalance'
+ *       '404':
+ *         description: Wallet ou devise non trouvé
+ *       '500':
+ *         description: Erreur côté blockchain
+ */
 router.get("/users/:address/balance/:currency", walletController.getUserBalance);// OK
+
+/**
+ * @swagger
+ * /api/wallets/users/{walletId}/add-currency:
+ *   post:
+ *     tags:
+ *       - Wallets
+ *     summary: Ajouter une nouvelle devise à un wallet utilisateur -> C'EST OK
+ *     description: |
+ *       Permet d'ajouter une nouvelle devise à un wallet utilisateur via le contrat `MultiWalletExchange`.
+ *       Initialise le solde de la nouvelle devise à zéro.
+ *     operationId: addCurrency
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: walletId
+ *         in: path
+ *         required: true
+ *         description: ID du wallet utilisateur
+ *         schema:
+ *           type: integer
+ *           example: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - currency
+ *             properties:
+ *               currency:
+ *                 type: string
+ *                 description: Code de la devise à ajouter
+ *                 example: "USD"
+ *     responses:
+ *       '200':
+ *         description: Devise ajoutée avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     walletId:
+ *                       type: integer
+ *                       example: 1
+ *                     currency:
+ *                       type: string
+ *                       example: "USD"
+ *                     message:
+ *                       type: string
+ *                       example: "Currency added successfully"
+ *       '400':
+ *         description: Données invalides
+ *       '404':
+ *         description: Wallet non trouvé
+ *       '500':
+ *         description: Erreur côté blockchain
+ */
+router.post("/users/:walletId/add-currency", walletController.addCurrency); // OK
+
+/**
+ * @swagger
+ * /api/wallets/deposit:
+ *   post:
+ *     tags:
+ *       - Wallets
+ *     summary: Effectuer un dépôt dans un wallet blockchain   -> C'EST OK
+ *     description: |
+ *       Enregistre un dépôt sur la blockchain pour un utilisateur donné.
+ *       - Met à jour le solde sur le contrat `MultiWalletExchange`
+ *       - Émet un évènement `Deposit` sur la blockchain
+ *     operationId: deposit
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - address
+ *               - currency
+ *               - amount
+ *             properties:
+ *               walletId:
+ *                 type: string
+ *                 description: Adresse Ethereum de l'utilisateur
+ *                 example: 1
+ *               currency:
+ *                 type: string
+ *                 description: Code de la devise
+ *                 example: "EUR"
+ *               amount:
+ *                 type: string
+ *                 description: Montant à déposer (en wei)
+ *                 example: "1000000000000000000"
+ *     responses:
+ *       '200':
+ *         description: Dépôt effectué avec succès
+ *       '400':
+ *         description: Données invalides
+ *       '500':
+ *         description: Erreur côté blockchain
+ */
 router.post("/deposit", walletController.deposit); // OK
+
+/**
+ * @swagger
+ * /api/wallets/convert:
+ *   post:
+ *     tags:
+ *       - Wallets
+ *     summary: Convertir une devise en une autre via le contrat d'échange   -> C'EST OK
+ *     description: |
+ *       Effectue une conversion blockchain entre deux devises selon le taux défini dans `MultiWalletExchange`.
+ *     operationId: convert
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - walletId
+ *               - fromCurrency
+ *               - toCurrency
+ *               - amount
+ *             properties:
+ *               walletId:
+ *                 type: Number
+ *                 description: ID du wallet utilisateur
+ *                 example: 1
+ *               fromCurrency:
+ *                 type: string
+ *                 example: "XAF"
+ *               toCurrency:
+ *                 type: string
+ *                 example: "EUR"
+ *               amount:
+ *                 type: string
+ *                 example: "1000000000000000000"
+ *     responses:
+ *       '200':
+ *         description: Conversion effectuée avec succès
+ *       '400':
+ *         description: Paramètres invalides ou taux manquant
+ *       '500':
+ *         description: Erreur blockchain
+ */
 router.post("/convert", walletController.convert); // OK
-router.post("/transfer", walletController.transfer);
+
+/**
+ * @swagger
+ * /api/wallets/transfer:
+ *   post:
+ *     tags:
+ *       - Wallets
+ *     summary: Transférer des fonds entre deux utilisateurs -> C'EST OK
+ *     description: |
+ *       Effectue un transfert blockchain d'une devise entre deux adresses utilisateurs.
+ *       - Déduit les frais de transfert (par défaut 0.5%)
+ *       - Met à jour les soldes sur la blockchain
+ *       - Émet un évènement `Transfer`
+ *     operationId: transfer
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - walletId
+ *               - toAddress
+ *               - currency
+ *               - amount
+ *             properties:
+ *               walletId:
+ *                 type: number
+ *                 description: Adresse de l’expéditeur
+ *                 example: 1
+ *               toAddress:
+ *                 type: string
+ *                 description: Adresse du destinataire
+ *                 example: "0x2222..."
+ *               currency:
+ *                 type: string
+ *                 description: Code de la devise transférée
+ *                 example: "XAF"
+ *               amount:
+ *                 type: string
+ *                 description: Montant transféré (en wei)
+ *                 example: "5000000000000000000"
+ *     responses:
+ *       '200':
+ *         description: Transfert effectué avec succès
+ *       '400':
+ *         description: Paramètres invalides
+ *       '500':
+ *         description: Erreur blockchain
+ */
+router.post("/transfer", walletController.transfer); // OK
 
 // --- ADMIN ROUTES ---
+
+/**
+ * @swagger
+ * /api/wallets/rate/{currency}:
+ *   get:
+ *     tags:
+ *       - Admin Wallets
+ *     summary: Récupérer le taux de change d'une devise
+ *     description: |
+ *       Retourne le taux de change configuré sur le contrat `MultiWalletExchange`.
+ *     operationId: getExchangeRate
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: currency
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *           example: "EUR"
+ *     responses:
+ *       '200':
+ *         description: Taux récupéré
+ *       '404':
+ *         description: Devise inconnue
+ *       '500':
+ *         description: Erreur blockchain
+ */
 router.get("/rate/:currency", walletController.getExchangeRate);
+
+/**
+ * @swagger
+ * /api/wallets/rate:
+ *   post:
+ *     tags:
+ *       - Admin Wallets
+ *     summary: Définir un taux de change -> C'EST OK
+ *     description: |
+ *       Configure le taux de change d'une devise dans le contrat `MultiWalletExchange`.
+ *       **⚠️ Réservé aux administrateurs (owner du contrat)**.
+ *     operationId: setExchangeRate
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - currency
+ *               - rate
+ *             properties:
+ *               currency:
+ *                 type: string
+ *                 example: "EUR"
+ *               rate:
+ *                 type: string
+ *                 example: "1200"
+ *     responses:
+ *       '200':
+ *         description: Taux mis à jour
+ *       '401':
+ *         description: Non autorisé
+ *       '500':
+ *         description: Erreur blockchain
+ */
 router.post("/rate", walletController.setExchangeRate); // OK
+
+/**
+ * @swagger
+ * /api/wallets/spread/{currency}:
+ *   get:
+ *     tags:
+ *       - Admin Wallets
+ *     summary: Récupérer le spread appliqué à une devise
+ *     description: |
+ *       Retourne le spread (marge) appliqué pour les conversions d'une devise donnée.
+ *     operationId: getSpread
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - name: currency
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *           example: "EUR"
+ *     responses:
+ *       '200':
+ *         description: Spread récupéré
+ *       '404':
+ *         description: Devise inconnue
+ *       '500':
+ *         description: Erreur blockchain
+ */
 router.get("/spread/:currency", walletController.getSpread);
-router.post("/spread", walletController.setSpread);
+
+/**
+ * @swagger
+ * /api/wallets/spread:
+ *   post:
+ *     tags:
+ *       - Admin Wallets
+ *     summary: Définir un spread pour une devise -> C'EST OK
+ *     description: |
+ *       Met à jour le spread (marge en basis points) d'une devise sur le contrat `MultiWalletExchange`.
+ *     operationId: setSpread
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - currency
+ *               - bps
+ *             properties:
+ *               currency:
+ *                 type: string
+ *                 example: "EUR"
+ *               bps:
+ *                 type: integer
+ *                 description: Spread en basis points (100 = 1%)
+ *                 example: 50
+ *     responses:
+ *       '200':
+ *         description: Spread mis à jour
+ *       '401':
+ *         description: Non autorisé
+ *       '500':
+ *         description: Erreur blockchain
+ */
+router.post("/spread", walletController.setSpread); // OK
 
 
 export { router as walletRouter };

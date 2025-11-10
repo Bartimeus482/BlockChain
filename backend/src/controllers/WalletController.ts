@@ -136,11 +136,12 @@ export class WalletController {
             }
 
             // Récupérer tous les wallets de l'utilisateur
-            const userWallets = await this.walletService.getUserWallets(decoded.userId);
+            //const userWallets = await this.walletService.getUserWallets(decoded.userId);
 
             // Vérifier que le wallet appartient à l'utilisateur
-            const wallet = userWallets.find(w => w.id === Number(walletId));
-
+            //const wallet = userWallets.find(w => w.id === Number(walletId));
+            console.log("walletId", walletId);
+            const wallet = await this.walletService.getWalletById(Number(walletId));
             if (!wallet) {
                 return res.status(404).json({
                     error: 'Wallet not found or access denied'
@@ -498,6 +499,18 @@ export class WalletController {
             console.log('currency', currency);
             const result = await this.walletService.getUserBalance(address, currency);
             res.json({ currency, balance: result });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
+    addCurrency = async (req: Request, res: Response) => {
+        try {
+            const { currency } = req.body;
+            const { walletId } = req.params;
+            console.log("walletId:", walletId);
+            const txHash = await this.walletService.addCurrencyToWallet(parseInt(walletId), currency);
+            res.json({ txHash });
         } catch (err: any) {
             res.status(400).json({ error: err.message });
         }

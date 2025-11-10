@@ -18,11 +18,6 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-console.log('Database Config:');
-console.log(` Host: ${process.env.DB_HOST}`);
-console.log(` Port: ${process.env.DB_PORT}`);
-console.log(` Username: ${process.env.DB_USERNAME}`);
-console.log(` Database: ${process.env.DB_DATABASE}`);
 // console
 export const AppDataSource = new DataSource({
   type: 'mysql',
