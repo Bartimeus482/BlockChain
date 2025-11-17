@@ -24,10 +24,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const navigation = [
     { name: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Envoyer", href: "/send", icon: Send },
-    { name: "Recharger", href: "/recharge", icon: Download },
-    { name: "Transactions", href: "/transactions", icon: History },
-    { name: "Bénéficiaires", href: "/beneficiaries", icon: Users },
+    // { name: "Envoyer", href: "/send", icon: Send },
+    // { name: "Recharger", href: "/recharge", icon: Download },
+    // { name: "Transactions", href: "/transactions", icon: History },
+    // { name: "Bénéficiaires", href: "/beneficiaries", icon: Users },
+    {name: "Ajouter Wallet", href: "/wallet/add", icon: Wallet },
     { name: "Profil", href: "/profile", icon: User },
   ]
 

@@ -1,7 +1,7 @@
 import { Repository } from 'typeorm';
 import { AppDataSource } from '../config/database';
 import ExchangeABI from '../abis/MultiWalletExchange.json';
-import { ethers } from 'ethers';
+import { ethers, N } from 'ethers';
 import { CryptoService } from './CryptoService';
 import { WalletStatus, WalletType } from "../types/contrats";
 import { User, Wallet, WalletBalance } from "../entities";
@@ -64,7 +64,6 @@ export class WalletService {
   //Récupérer et décrypter le portefeuille d’un utilisateur
   async getDecryptedWallet(walletId: number): Promise<ethers.Wallet> {
     const wallet = await this.walletRepository.findOne({ where: { id: walletId } });
-    console.log("wallets", wallet);
     if (!wallet) {
       throw new Error('Wallet not found');
     }
@@ -150,7 +149,7 @@ export class WalletService {
   }
 
   //Lister toutes les devises et soldes d’un utilisateur (version fallback)
-  async getUserCurrencies(userWalletAddress: string) {
+    async getUserCurrencies(userWalletAddress: string) {
     const supportedCurrencies = ["EUR", "USD", "XOF", "USDT", "ETH"];
     const results: { currency: string; balance: string }[] = [];
 
@@ -221,26 +220,43 @@ export class WalletService {
       wallet: walletEntity,
     });
     await this.balanceRepository.save(result);
-    console.log("✅ Currency added to wallet:", walletId, currency);
     //return tx.hash;
   }
 
   //Dépôt
   async deposit(walletId: number, currency: string, amount: string) {
     const userWallet = await this.getDecryptedWallet(walletId);
+
+    console.log("deposit called with:", { walletId, currency, amount });
     console.log("userWallet", userWallet);
 
     const connected = userWallet.connect(this.provider);
+    console.log("connected", connected);
     const tx = await (this.contract as any).connect(connected).deposit(currency, ethers.parseUnits(amount, 18));
+    console.log("tx", tx);
     await tx.wait();
     return tx.hash;
   }
 
   //Conversion
-  async convert(walletId: number, from: string, to: string, amount: string) {
+  async convert(
+    walletId: number, from: string, to: string,
+    amount: string, exchangeRate: string, spread: number = 25) {
+
+    console.log("convert called with:", { walletId, from, to, amount, exchangeRate, spread });
     const userWallet = await this.getDecryptedWallet(walletId);
     const connected = userWallet.connect(this.provider);
-    const tx = await (this.contract as any).connect(connected).convert(from, to, ethers.parseUnits(amount, 18));
+    console.log("connected", connected);
+    const amountWei = ethers.parseUnits(amount, 18);
+    const rateWei = ethers.parseUnits(exchangeRate, 18);
+    console.log("exchangeRate", exchangeRate);
+    console.log("spread", spread);
+    console.log("amountWei", amountWei);
+    console.log("rateWei", rateWei);
+
+
+    const tx = await (this.contract as any)
+      .connect(connected).convert(from, to, amountWei, rateWei, spread);
     await tx.wait();
     return tx.hash;
   }

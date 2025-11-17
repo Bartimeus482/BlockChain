@@ -140,7 +140,6 @@ export class WalletController {
 
             // Vérifier que le wallet appartient à l'utilisateur
             //const wallet = userWallets.find(w => w.id === Number(walletId));
-            console.log("walletId", walletId);
             const wallet = await this.walletService.getWalletById(Number(walletId));
             if (!wallet) {
                 return res.status(404).json({
@@ -276,8 +275,6 @@ export class WalletController {
                 operation
             );
 
-            console.log(`✅ Balance updated: ${operation} ${amount} ${currency}`);
-
             res.json({
                 success: true,
                 data:updatedBalance,
@@ -330,8 +327,6 @@ export class WalletController {
 
             wallet.isDefault = true;
             await this.walletService['walletRepository'].save(wallet);
-
-            console.log('✅ Default wallet set:', wallet.address);
 
             res.json({
                 success: true,
@@ -389,8 +384,6 @@ export class WalletController {
             // Mettre à jour le label
             wallet.label = label.trim();
             await this.walletService['walletRepository'].save(wallet);
-
-            console.log('✅ Wallet label updated:', wallet.address);
 
             res.json({
                 success: true,
@@ -458,8 +451,6 @@ export class WalletController {
 
             const decryptedWallet = await this.walletService.getDecryptedWallet(Number(walletId));
 
-            console.warn('⚠️ Private key exported for wallet:', wallet.address);
-
             res.json({
                 success: true,
                 data: {
@@ -480,10 +471,8 @@ export class WalletController {
     };
 
     getUserCurrencies = async (req: Request, res: Response) => {
-        console.log('hector');
         try {
             const { address } = req.params;
-            console.log('address', address);
             const result = await this.walletService.getUserCurrencies(address);
             res.json(result);
         } catch (err: any) {
@@ -492,11 +481,8 @@ export class WalletController {
     };
 
     getUserBalance = async (req: Request, res: Response) => {
-        console.log('beri');
         try {
             const { address, currency } = req.params;
-            console.log('address', address);
-            console.log('currency', currency);
             const result = await this.walletService.getUserBalance(address, currency);
             res.json({ currency, balance: result });
         } catch (err: any) {
@@ -508,7 +494,6 @@ export class WalletController {
         try {
             const { currency } = req.body;
             const { walletId } = req.params;
-            console.log("walletId:", walletId);
             const txHash = await this.walletService.addCurrencyToWallet(parseInt(walletId), currency);
             res.json({ txHash });
         } catch (err: any) {
@@ -528,9 +513,10 @@ export class WalletController {
 
     convert=async (req: Request, res: Response) => {
         try{
-            //const { walletId } = req.params;
-            const {walletId,fromCurrency, toCurrency, amount} = req.body;
-            const tx = await this.walletService.convert(parseInt(walletId), fromCurrency, toCurrency, amount);
+            console.log("req.body", req.body);
+            const {walletId,fromCurrency, toCurrency, amount, exchangeRate, spread} = req.body;
+            const tx = await this.walletService.convert(parseInt(walletId), fromCurrency, toCurrency, amount, exchangeRate, spread);
+            console.log("Conversion transaction hash:", tx);
             res.json({ txHash: tx });
         }catch(err: any) {
             res.status(400).json({ error: err.message });

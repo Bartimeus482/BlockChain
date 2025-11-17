@@ -42,11 +42,6 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
         bytes32 key = keccak256(abi.encodePacked(currency));
         Wallet storage w = userWallets[msg.sender];
 
-        // Si première fois qu’on voit cette devise, on la stocke dans la liste
-        // if (w.balances[key] == 0) {
-        //     w.currencies.push(key);
-        // }
-
         bool exists = false;
         for (uint256 i = 0; i < w.currencies.length; i++) {
             if (w.currencies[i] == key) {
@@ -81,12 +76,15 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     function convert(
         string memory fromCurrency,
         string memory toCurrency,
-        uint256 amountIn
+        uint256 amountIn,
+        uint256 exchangeRate,
+        uint256 spread
     ) external nonReentrant {
         bytes32 fromKey = keccak256(abi.encodePacked(fromCurrency));
         bytes32 toKey = keccak256(abi.encodePacked(toCurrency));
 
-        require(exchangeRates[toKey] > 0, "Taux manquant");
+        require(exchangeRate > 0, "Taux manquant");
+        require(spread <= 10000, "Spread invalide");
         require(
             userWallets[msg.sender].balances[fromKey] >= amountIn,
             "Solde insuffisant"
@@ -94,9 +92,7 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
 
         userWallets[msg.sender].balances[fromKey] -= amountIn;
 
-        uint256 baseRate = exchangeRates[toKey];
-        uint256 spread = spreads[toKey];
-        uint256 amountOut = (amountIn * baseRate * (10000 - spread)) / 10000;
+        uint256 amountOut = (amountIn * exchangeRate * (10000 - spread)) / (10000 * 1e18);
 
         userWallets[msg.sender].balances[toKey] += amountOut;
 

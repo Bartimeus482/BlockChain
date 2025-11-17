@@ -59,7 +59,7 @@ export default function WalletDetailsPage() {
   const conversionRates: Record<string, number> = {
     EUR: 1.09,
     USD: 1,
-    XOF: 0.0017,
+    XOF: 655,
     USDT: 1,
     ETH: 2300,
     BTC: 43000,
@@ -227,10 +227,10 @@ export default function WalletDetailsPage() {
               <Button onClick={() => router.push(`${params.id}/send`)} className="w-full">
                 Envoyer
               </Button>
-              <Button onClick={() => router.push("/receive")} variant="outline" className="w-full">
+              {/*<Button onClick={() => router.push(`${params.id}/receive`)} variant="outline" className="w-full">
                 Recevoir
-              </Button>
-              <Button onClick={() => router.push("/dashboard")} variant="outline" className="w-full">
+              </Button>*/}
+              <Button onClick={() => router.push(`${params.id}/convert`)} variant="outline" className="w-full">
                 Convertir
               </Button>
               <Button onClick={() => router.push(`${params.id}/deposit`)} variant="outline" className="w-full">

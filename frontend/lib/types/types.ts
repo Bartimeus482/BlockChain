@@ -6,15 +6,18 @@ export interface ApiResponse<T> {
   useMockData?: boolean
 }
 
+export interface Metadata{
+  firstName: string
+  lastName: string
+}
+
 // Types from backend
 export interface UserProfile {
   id: number
-  username?: string
   email: string
-  first_name?: string
-  last_name?: string
-  phone_number?: string
-  created_at: string
+  metadata: Metadata
+  phoneHash?: string
+  createdAt: string
 }
 
 export interface WalletData {

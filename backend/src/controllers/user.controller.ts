@@ -190,8 +190,6 @@ export class UserController {
     login = async (req: Request, res: Response) => {
         try {
             const {email, password } = req.body;
-            console.log("email", email);
-            console.log("password", password);
             if (!email || !password) {
                 return res.status(400).json({
                     error: 'Missing required fields: privateKey, email, password'

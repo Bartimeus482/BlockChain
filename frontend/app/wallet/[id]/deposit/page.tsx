@@ -52,12 +52,10 @@ export default function RechargePage() {
   const [cardCvv, setCardCvv] = useState("");
   const [cardName, setCardName] = useState("");
 
-  // 🔹 Redirige si pas connecté
   useEffect(() => {
     if (!isLoading && !user) router.push("/login");
   }, [user, isLoading, router]);
 
-  // 🔹 Récupère le wallet à recharger
   useEffect(() => {
     if (!user || !params.id) return;
     const walletId = Array.isArray(params.id) ? params.id[0] : params.id;
@@ -65,16 +63,15 @@ export default function RechargePage() {
     (async () => {
       try {
         const res = await WalletService.getById(Number(walletId));
-        console.log("✅ Wallet chargé :", res.data.data);
         setWallet(res.data.data);
         setWalletAddress(res.data.data.address);
       } catch (err) {
-        console.error("❌ Erreur lors du chargement du wallet :", err);
+        console.error(" Erreur lors du chargement du wallet :", err);
       }
     })();
   }, [user, params.id]);
 
-  // 🔹 Gestion du dépôt
+  // Gestion du dépôt
   const handleRecharge = async () => {
     if (!wallet || !selectedCurrency || !amount) return;
 
@@ -106,7 +103,7 @@ export default function RechargePage() {
         router.push(`/wallet/${wallet.id}`);
       }, 2500);
     } catch (error) {
-      console.error("❌ Erreur dépôt :", error);
+      console.error("Erreur dépôt :", error);
     } finally {
       setIsProcessing(false);
     }

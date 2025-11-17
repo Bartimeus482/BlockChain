@@ -75,7 +75,9 @@
       "inputs": [
         { "internalType": "string", "name": "fromCurrency", "type": "string" },
         { "internalType": "string", "name": "toCurrency", "type": "string" },
-        { "internalType": "uint256", "name": "amountIn", "type": "uint256" }
+        { "internalType": "uint256", "name": "amountIn", "type": "uint256" },
+        { "internalType": "uint256", "name": "exchangeRate", "type": "uint256" },
+        { "internalType": "uint256", "name": "spread", "type": "uint256" }
       ],
       "name": "convert",
       "outputs": [],

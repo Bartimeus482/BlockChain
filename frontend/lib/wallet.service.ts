@@ -31,6 +31,8 @@ export const WalletService = {
     fromCurrency: string;
     toCurrency: string;
     amount: string;
+    exchangeRate: string;
+    spread: string;
   }) => api.post("/api/wallets/convert", data),
 
   transfer: (data: {

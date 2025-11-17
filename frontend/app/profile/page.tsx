@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"
-import { mockUsers } from "@/lib/mock-data"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -13,6 +12,9 @@ import { Separator } from "@/components/ui/separator"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { User, Mail, Phone, Calendar, Shield, Check } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { UserService } from "@/lib/user.service"
+import { el } from "date-fns/locale"
+import { toast } from "@/hooks/use-toast"
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -32,10 +34,11 @@ export default function ProfilePage() {
     if (!isLoading) {
       if (!user) {
         router.push("/login")
-      } else if (!initialized) {
-        setName(user.name)
-        setEmail(user.email)
-        setPhone(user.phone || "")
+      }
+       else if (!initialized) {
+        setName(user?.metadata?.firstName + " " + user?.metadata?.lastName || "")
+        setEmail(user?.email)
+        setPhone(user?.phoneHash || "")
         setInitialized(true)
       }
     }
@@ -45,21 +48,10 @@ export default function ProfilePage() {
     setError("")
     setIsSaving(true)
 
-    // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1000))
 
-    // Update user data
     if (user) {
-      const userIndex = mockUsers.findIndex((u) => u.id === user.id)
-      if (userIndex > -1) {
-        mockUsers[userIndex] = {
-          ...mockUsers[userIndex],
-          name,
-          email,
-          phone,
-        }
-        localStorage.setItem("currentUser", JSON.stringify(mockUsers[userIndex]))
-      }
+      
     }
 
     setIsSaving(false)
@@ -85,23 +77,20 @@ export default function ProfilePage() {
       return
     }
 
-    if (user && currentPassword !== user.password) {
-      setError("Mot de passe actuel incorrect")
-      return
-    }
-
     setIsSaving(true)
-
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-
-    // Update password
-    if (user) {
-      const userIndex = mockUsers.findIndex((u) => u.id === user.id)
-      if (userIndex > -1) {
-        mockUsers[userIndex].password = newPassword
-        localStorage.setItem("currentUser", JSON.stringify(mockUsers[userIndex]))
-      }
+    // Call change password API
+    var res =  await UserService.changePassword(currentPassword, newPassword);
+    console.log("Réponse de la modification du mot de passe :", res);
+    if (res.status !== 200) {
+      setError("Échec de la modification du mot de passe. Veuillez vérifier votre mot de passe actuel.")
+      setIsSaving(false)
+      return
+    }else {
+      console.log("Mot de passe modifié avec succès")
+      toast({
+        title: "Succès",
+        description: "Votre mot de passe a été modifié avec succès.",
+      })
     }
 
     setIsSaving(false)
@@ -164,14 +153,14 @@ export default function ProfilePage() {
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
               <Avatar className="h-16 w-16 sm:h-20 sm:w-20">
                 <AvatarFallback className="bg-primary text-primary-foreground text-xl sm:text-2xl font-bold">
-                  {getInitials(user.name)}
+                  {getInitials(user.metadata?.firstName + " " + user.metadata?.lastName)}
                 </AvatarFallback>
               </Avatar>
               <div className="text-center sm:text-left">
-                <h3 className="text-lg sm:text-xl font-semibold">{user.name}</h3>
+                <h3 className="text-lg sm:text-xl font-semibold">{user.email}</h3>
                 <p className="text-sm text-muted-foreground">{user.email}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Membre depuis {user.createdAt.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                  Membre depuis {new Date(user.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
                 </p>
               </div>
             </div>
@@ -219,7 +208,7 @@ export default function ProfilePage() {
               <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="text-muted-foreground text-xs sm:text-sm">
                 Compte créé le{" "}
-                {user.createdAt.toLocaleDateString("fr-FR", {
+                {new Date(user.createdAt).toLocaleDateString("fr-FR", {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
@@ -286,7 +275,7 @@ export default function ProfilePage() {
               onClick={handleChangePassword}
               disabled={isSaving || !currentPassword || !newPassword || !confirmPassword}
               variant="outline"
-              className="w-full gap-2 bg-transparent sm:w-auto"
+              className="w-full gap-2 sm:w-auto"
             >
               {isSaving ? (
                 <>
@@ -303,8 +292,6 @@ export default function ProfilePage() {
         {/* Danger Zone */}
         <Card className="border-destructive/50">
           <CardHeader>
-            <CardTitle className="text-lg text-destructive md:text-xl">Zone dangereuse</CardTitle>
-            <CardDescription className="text-sm">Actions irréversibles sur votre compte</CardDescription>
           </CardHeader>
           <CardContent>
             <Button

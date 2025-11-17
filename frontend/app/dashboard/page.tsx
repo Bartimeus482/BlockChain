@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ArrowUpRight, ArrowDownLeft, RefreshCw, TrendingUp } from "lucide-react"
+import { ArrowUpRight, ArrowDownLeft, RefreshCw, TrendingUp, Wallet } from "lucide-react"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { WalletCard } from "@/components/wallet-card"
 import { ConvertDialog } from "@/components/convert-dialog"
@@ -53,7 +53,7 @@ export default function DashboardPage() {
         const conversionRates: Record<string, number> = {
           EUR: 1.09,
           USD: 1,
-          XOF: 0.0017,
+          XOF: 655,
           USDT: 1,
           ETH: 2300,
           BTC: 43000,
@@ -113,7 +113,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-6 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
-              <Button onClick={() => router.push("/send")} className="w-full sm:flex-1 sm:w-auto lg:flex-none">
+              {/* <Button onClick={() => router.push("/send")} className="w-full sm:flex-1 sm:w-auto lg:flex-none">
                 <ArrowUpRight className="mr-2 h-4 w-4" />
                 Envoyer
               </Button>
@@ -132,6 +132,13 @@ export default function DashboardPage() {
               >
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Convertir
+              </Button> */}
+               <Button
+                onClick={() => router.push("/wallet/add")}
+                className="w-full sm:flex-1 sm:w-auto lg:flex-none"
+              >
+                <Wallet className="mr-2 h-4 w-4" />
+                Ajouter un nouveau Wallet
               </Button>
             </div>
           </CardContent>

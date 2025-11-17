@@ -28,7 +28,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (response.success && response.data) {
           setUser(response.data)
         } else {
-          // Token invalide, le supprimer
           apiService.clearToken()
         }
       }
@@ -39,22 +38,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = async (email: string, password: string): Promise<boolean> => {
-    console.log("Tentative de connexion pour :", email)
-    console.log("Mot de passe fourni :", password)
 
     const response = await UserService.login(email, password)
 
-    console.log("Réponse de la tentative de connexion :", response)
-
     if (response.status === 200) {
       const data = await response.data
-      console.log("Login réussi, token reçu :", data)
       const token = data.data.token
+
       localStorage.setItem("authToken", token)
-      console.log("userId reçu :", data.data.userId)
+
       const userResponse = await UserService.getById(data.data.userId)
       if (userResponse.status === 200) {
-        setUser(userResponse.data)
+        setUser(userResponse.data.user)
         return true
       }
     } else {
