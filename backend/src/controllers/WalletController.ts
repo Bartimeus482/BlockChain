@@ -533,6 +533,17 @@ export class WalletController {
         }
     };
 
+    withdraw = async (req: Request, res: Response) => {
+        try {
+            console.log("Withdraw request body:", req.body);
+            const { walletId, currency, amount } = req.body;
+            const txHash = await this.walletService.withdraw(walletId, currency, amount);
+            res.json({ txHash });
+        } catch (err: any) {
+            res.status(400).json({ error: err.message });
+        }
+    };
+
     //Lire les taux
    getExchangeRate = async (req: Request, res: Response) => {
         try {

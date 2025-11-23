@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ArrowLeft, Copy, Check, TrendingUp, TrendingDown } from "lucide-react"
 import { WalletService } from "@/lib/wallet.service"
+import { AddCurrencyModal } from "@/components/AddCurrencyModal"
 
 export default function WalletDetailsPage() {
   const router = useRouter()
@@ -17,6 +18,8 @@ export default function WalletDetailsPage() {
   const [wallet, setWallet] = useState<any | null>(null)
   const [copied, setCopied] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [showAddCurrency, setShowAddCurrency] = useState(false)
+
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -30,9 +33,8 @@ export default function WalletDetailsPage() {
         (async () => {
           try {
             const response = await WalletService.getById(parseInt(paramId, 10))
-            console.log("Réponse de la récupération du wallet :", response.data.data)
             if (response.status === 200) {
-                await WalletService.getCurrencies(response.data.data.address)
+              await WalletService.getCurrencies(response.data.data.address)
               setWallet(response.data.data)
               setLoading(false)
               return
@@ -106,8 +108,9 @@ export default function WalletDetailsPage() {
     )
   }
 
-  const totalUsdValue = wallet.balances.reduce((acc:any, balance:any) => {
-    return acc + Number.parseFloat(balance.balance) * (conversionRates[balance.currency] || 0)
+  const totalUsdValue = wallet.balances.reduce((acc: any, balance: any) => {
+    console.log("currency:", balance.currency, "balance:", balance.balance, "conversionRate:", conversionRates[balance.currency])
+    return acc + Number.parseFloat(balance.balance) / (conversionRates[balance.currency] || 0)
   }, 0)
 
   return (
@@ -175,7 +178,7 @@ export default function WalletDetailsPage() {
         <div>
           <h2 className="mb-4 text-lg font-semibold md:text-xl">Soldes par devise</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {wallet.balances.map((balance:any) => {
+            {wallet.balances.map((balance: any) => {
               const usdValue = Number.parseFloat(balance.balance) * (conversionRates[balance.currency] || 0)
               const balanceNum = Number.parseFloat(balance.balance)
               const isPositive = balanceNum > 0
@@ -227,19 +230,36 @@ export default function WalletDetailsPage() {
               <Button onClick={() => router.push(`${params.id}/send`)} className="w-full">
                 Envoyer
               </Button>
-              {/*<Button onClick={() => router.push(`${params.id}/receive`)} variant="outline" className="w-full">
-                Recevoir
-              </Button>*/}
               <Button onClick={() => router.push(`${params.id}/convert`)} variant="outline" className="w-full">
                 Convertir
               </Button>
               <Button onClick={() => router.push(`${params.id}/deposit`)} variant="outline" className="w-full">
                 Recharger
               </Button>
+              <Button onClick={() => router.push(`${params.id}/withdraw`)} variant="outline" className="w-full">
+                Retirer
+              </Button>
+              <Button onClick={() => setShowAddCurrency(true)} variant="outline" className="w-full">
+                Ajouter une devise
+              </Button>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {showAddCurrency && (
+        <AddCurrencyModal
+          walletId={wallet.id}
+          existing={wallet.balances.map((b: any) => b.currency)}
+          onClose={() => setShowAddCurrency(false)}
+          onAdded={async () => {
+            await WalletService.getCurrencies(wallet.address)
+            const refreshed = await WalletService.getById(wallet.id)
+            setWallet(refreshed.data.data)
+          }}
+        />
+      )}
+
     </DashboardLayout>
   )
 }

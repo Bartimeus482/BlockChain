@@ -148,50 +148,74 @@ export class WalletService {
     return await this.balanceRepository.save(balance);
   }
 
-  //Lister toutes les devises et soldes d’un utilisateur (version fallback)
-    async getUserCurrencies(userWalletAddress: string) {
+  async getUserCurrencies(userWalletAddress: string) {
     const supportedCurrencies = ["EUR", "USD", "XOF", "USDT", "ETH"];
+    const defaultCurrency = "EUR";
+
     const results: { currency: string; balance: string }[] = [];
 
     const walletEntity = await this.walletRepository.findOne({
       where: { address: userWalletAddress },
       relations: ["balances"],
     });
+
     if (!walletEntity)
       throw new Error(`Wallet introuvable pour l'adresse ${userWalletAddress}`);
 
-    for (const c of supportedCurrencies) {
-      const balanceOnChain = await this.contract.getBalance(userWalletAddress, c);
+    for (const currency of supportedCurrencies) {
+      const balanceOnChain = await this.contract.getBalance(userWalletAddress, currency);
       const formattedRaw = ethers.formatUnits(balanceOnChain, 18);
-
       const formatted = Number.parseFloat(formattedRaw).toFixed(4);
 
-      let balanceEntity = walletEntity.balances?.find((b) => b.currency === c);
+      let balanceEntity = walletEntity.balances?.find((b) => b.currency === currency);
 
-      // Création
-      if (!balanceEntity && balanceOnChain >= 0n) {
+      //Anti-duplication + création devise par défaut
+      if (currency === defaultCurrency) {
+        const existing = await this.balanceRepository.findOne({
+          where: {
+            wallet: { id: walletEntity.id },
+            currency: defaultCurrency,
+          },
+        });
+
+        if (!existing) {
+          const newBalance = this.balanceRepository.create({
+            wallet: walletEntity,
+            currency: defaultCurrency,
+            balance: formatted,
+          });
+          await this.balanceRepository.save(newBalance);
+
+          balanceEntity = newBalance;
+        } else {
+          balanceEntity = existing;
+        }
+      }
+
+      //Création pour les autres devises uniquement si balance > 0
+      if (!balanceEntity && balanceOnChain > 0n) {
         balanceEntity = this.balanceRepository.create({
           wallet: walletEntity,
-          currency: c,
+          currency,
           balance: formatted,
         });
         await this.balanceRepository.save(balanceEntity);
-        console.log(`🆕 Balance ${c} créée en BDD pour ${userWalletAddress}`);
       }
 
-      // Mise à jour
-      else if (balanceEntity && balanceEntity.balance !== formatted) {
+      //Mise à jour
+      if (balanceEntity && balanceEntity.balance !== formatted) {
         balanceEntity.balance = formatted;
         await this.balanceRepository.save(balanceEntity);
-        console.log(`🔄 Balance ${c} mise à jour (${formatted})`);
       }
 
-      results.push({ currency: c, balance: formatted });
+      if (balanceEntity)
+        results.push({ currency, balance: balanceEntity.balance });
     }
 
-    console.log(" User currencies (fallback):", results);
     return results;
   }
+
+
 
   // --- Lire le solde d’une seule devise ---
   async getUserBalance(userWalletAddress: string, currency: string) {
@@ -223,51 +247,111 @@ export class WalletService {
     //return tx.hash;
   }
 
-  //Dépôt
+
   async deposit(walletId: number, currency: string, amount: string) {
-    const userWallet = await this.getDecryptedWallet(walletId);
+    try {
+      const userWallet = await this.getDecryptedWallet(walletId);
+      const userAddress = userWallet.address;
 
-    console.log("deposit called with:", { walletId, currency, amount });
-    console.log("userWallet", userWallet);
+      const adminWallet = new ethers.Wallet(process.env.DEFAULT_PRIVATE_KEY!, this.provider);
 
-    const connected = userWallet.connect(this.provider);
-    console.log("connected", connected);
-    const tx = await (this.contract as any).connect(connected).deposit(currency, ethers.parseUnits(amount, 18));
-    console.log("tx", tx);
-    await tx.wait();
-    return tx.hash;
+      const adminBalance = await this.provider.getBalance(adminWallet.address);
+
+      if (adminBalance < ethers.parseEther("0.001")) {
+        throw new Error("Admin wallet has insufficient ETH for gas fees");
+      }
+      const tx = await this.contract.connect(adminWallet).depositFor(userAddress, currency, ethers.parseUnits(amount, 18));
+
+      // Attendre la confirmation
+      const receipt = await tx.wait(1);
+
+      return tx.hash;
+
+    } catch (error: any) {
+      console.error("Error during deposit:", error);
+      throw error;
+    }
   }
 
-  //Conversion
   async convert(
     walletId: number, from: string, to: string,
     amount: string, exchangeRate: string, spread: number = 25) {
 
-    console.log("convert called with:", { walletId, from, to, amount, exchangeRate, spread });
-    const userWallet = await this.getDecryptedWallet(walletId);
-    const connected = userWallet.connect(this.provider);
-    console.log("connected", connected);
-    const amountWei = ethers.parseUnits(amount, 18);
-    const rateWei = ethers.parseUnits(exchangeRate, 18);
-    console.log("exchangeRate", exchangeRate);
-    console.log("spread", spread);
-    console.log("amountWei", amountWei);
-    console.log("rateWei", rateWei);
+    try {
+      // Récupérer l'adresse utilisateur
+      const userWallet = await this.getDecryptedWallet(walletId);
+      const userAddress = userWallet.address;
 
+      const adminWallet = new ethers.Wallet(process.env.DEFAULT_PRIVATE_KEY!, this.provider);
 
-    const tx = await (this.contract as any)
-      .connect(connected).convert(from, to, amountWei, rateWei, spread);
-    await tx.wait();
-    return tx.hash;
+      const amountWei = ethers.parseUnits(amount, 18);
+      const rateWei = ethers.parseUnits(exchangeRate, 18);
+
+      // L'admin signe la transaction avec convertFor
+      const tx = await (this.contract.connect(adminWallet) as any).convertFor(
+        userAddress,
+        from,
+        to,
+        amountWei,
+        rateWei,
+        spread
+      );
+
+      await tx.wait();
+      return tx.hash;
+    } catch (error: any) {
+      console.error("Error during conversion:", error);
+      throw error;
+    }
   }
 
   //Transfert
   async transfer(walletId: number, toAddress: string, currency: string, amount: string) {
-    const userWallet = await this.getDecryptedWallet(walletId);
-    const connected = userWallet.connect(this.provider);
-    const tx = await (this.contract as any).connect(connected).transferTo(toAddress, currency, ethers.parseUnits(amount, 18));
-    await tx.wait();
-    return tx.hash;
+    try {
+      // Récupérer l'adresse de l'expéditeur
+      const userWallet = await this.getDecryptedWallet(walletId);
+      const fromAddress = userWallet.address;
+
+      const adminWallet = new ethers.Wallet(process.env.DEFAULT_PRIVATE_KEY!, this.provider);
+
+      // L'admin signe la transaction avec transferFor
+      const tx = await (this.contract.connect(adminWallet) as any).transferFor(
+        fromAddress,
+        toAddress,
+        currency,
+        ethers.parseUnits(amount, 18)
+      );
+
+      await tx.wait();
+      return tx.hash;
+    } catch (error: any) {
+      console.error("Error during transfer:", error);
+      throw error;
+    }
+  }
+
+  // retirer des fonds
+  async withdraw(walletId: number, currency: string, amount: string) {
+    try {
+      const userWallet = await this.getDecryptedWallet(walletId);
+      const userAddress = userWallet.address;
+
+      const adminWallet = new ethers.Wallet(process.env.DEFAULT_PRIVATE_KEY!, this.provider);
+      console.log("Withdrawing for user:", userAddress);
+      console.log("Admin paying gas:", adminWallet.address);
+
+      const tx = await (this.contract.connect(adminWallet) as any).withdrawFor(
+        userAddress,
+        currency,
+        ethers.parseUnits(amount, 18)
+      );
+
+      await tx.wait();
+      return tx.hash;
+    } catch (error: any) {
+      console.error("Error during withdrawal:", error);
+      throw error;
+    }
   }
 
   // --- Lecture des taux de change ---

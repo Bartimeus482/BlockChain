@@ -1,10 +1,12 @@
-import { Contract, ContractTransactionResponse, BigNumberish } from "ethers";
+import { Contract, ContractTransactionResponse, BigNumberish, ContractRunner } from "ethers";
 
 export interface MultiWalletExchangeContract {
-  deposit(currency: string, amount: BigNumberish): Promise<ContractTransactionResponse>;
-  withdraw(currency: string, amount: BigNumberish): Promise<ContractTransactionResponse>;
-  convert(fromCurrency: string, toCurrency: string, amountIn: BigNumberish): Promise<ContractTransactionResponse>;
-  transferTo(to: string, currency: string, amount: BigNumberish): Promise<ContractTransactionResponse>;
+  connect(runner?: ContractRunner | null): MultiWalletExchangeContract;
+  depositFor(user: string, currency: string, amount: BigNumberish): Promise<ContractTransactionResponse>;
+  withdrawFor(user: string, currency: string, amount: BigNumberish): Promise<ContractTransactionResponse>;
+  convertFor(user: string, fromCurrency: string, toCurrency: string, amountIn: BigNumberish, exchangeRate: BigNumberish, spread: BigNumberish): Promise<ContractTransactionResponse>;
+  transferFor(from: string, to: string, currency: string, amount: BigNumberish): Promise<ContractTransactionResponse>;
+
 
   getBalance(user: string, currency: string): Promise<bigint>;
   getUserCurrencies(user: string): Promise<[string[], bigint[]]>;

@@ -1177,6 +1177,53 @@ router.post("/convert", walletController.convert); // OK
  */
 router.post("/transfer", walletController.transfer); // OK
 
+/**
+ * @swagger
+ * /api/wallets/withdraw:
+ *   post:
+ *     tags:
+ *       - Wallets
+ *     summary: Effectuer un retrait depuis un wallet blockchain -> C'EST OK
+ *     description: |
+ *       Enregistre un retrait sur la blockchain pour un utilisateur donné.
+ *       - Met à jour le solde sur le contrat `MultiWalletExchange`
+ *       - Émet un évènement `Withdraw` sur la blockchain
+ *     operationId: withdraw
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - walletId
+ *               - currency
+ *               - amount
+ *             properties:
+ *               walletId:
+ *                 type: string
+ *                 description: ID du wallet utilisateur
+ *                 example: 1
+ *               currency:
+ *                 type: string
+ *                 description: Code de la devise
+ *                 example: "EUR"
+ *               amount:
+ *                 type: string
+ *                 description: Montant à retirer (en wei)
+ *                 example: "1000000000000000000"
+ *     responses:
+ *       '200':
+ *         description: Retrait effectué avec succès
+ *       '400':
+ *         description: Données invalides
+ *       '500':
+ *         description: Erreur côté blockchain
+ */
+router.post("/withdraw", walletController.withdraw); // OK
+
 // --- ADMIN ROUTES ---
 
 /**

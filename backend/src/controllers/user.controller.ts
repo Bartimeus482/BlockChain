@@ -1,13 +1,14 @@
 import { Request, Response } from 'express';
 import { ethers } from 'ethers';
 import { UserManagerService } from "../services/UserManagerService";
-import {CONFIG, getAdminWallet, getProvider} from "../config/contracts";
-import {LoginDto} from "../types/contrats";
-import {AppDataSource} from "../config/database";
-import {User} from "../entities";
+import { CONFIG, getAdminWallet, getProvider } from "../config/contracts";
+import { LoginDto } from "../types/contrats";
+import { AppDataSource } from "../config/database";
+import { User } from "../entities";
 import bcrypt from "bcryptjs";
 import jwt from 'jsonwebtoken';
 import env from "dotenv";
+import { Console } from 'console';
 
 env.config();
 
@@ -36,6 +37,7 @@ export class UserController {
         await queryRunner.connect();
         await queryRunner.startTransaction();
         try {
+            console.log("req.body", req.body);
             const { email, country, phoneHash, password, metadata } = req.body;
 
             if (!email || !country || !phoneHash || !password) {
@@ -62,11 +64,10 @@ export class UserController {
 
             const passwordHash = await bcrypt.hash(password, 12);
 
-
             const tx = await this.userManagerService.createUserFor({
                 email,
                 country,
-                phoneHash,
+                phoneHash : this.simpleHash(phoneHash),
                 password,
                 metadata: metadata || ''
             });
@@ -121,7 +122,7 @@ export class UserController {
             });
         }
     };
-    
+
     getAllUsers = async (req: Request, res: Response) => {
         try {
             const offset = parseInt(req.query.offset as string) || 0;
@@ -189,19 +190,19 @@ export class UserController {
     };
     login = async (req: Request, res: Response) => {
         try {
-            const {email, password } = req.body;
+            const { email, password } = req.body;
             if (!email || !password) {
                 return res.status(400).json({
                     error: 'Missing required fields: privateKey, email, password'
                 });
             }
 
-            const data : LoginDto = {
+            const data: LoginDto = {
                 email,
                 password,
             }
             const user = await this.userRepository.findOne({
-                where: {email: data.email},
+                where: { email: data.email },
             })
             if (!user) {
                 return res.status(400).json({
@@ -695,4 +696,13 @@ export class UserController {
             });
         }
     };
+
+    simpleHash(str: string) {
+    const buffer = new TextEncoder().encode(str);
+    let hex = "";
+    for (let i = 0; i < buffer.length; i++) {
+        hex += buffer[i].toString(16).padStart(2, "0");
+    }
+    return "0x" + hex.padEnd(64, "0").slice(0, 64);
+}
 }

@@ -38,9 +38,15 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     }
 
     // --- DEPOT ---
-    function deposit(string memory currency, uint256 amount) external {
+    function depositFor(
+        address user,
+        string memory currency,
+        uint256 amount
+    ) external {
+        require(user != address(0), "Invalid user");
+
         bytes32 key = keccak256(abi.encodePacked(currency));
-        Wallet storage w = userWallets[msg.sender];
+        Wallet storage w = userWallets[user];
 
         bool exists = false;
         for (uint256 i = 0; i < w.currencies.length; i++) {
@@ -50,12 +56,13 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
             }
         }
 
-        // Si elle n’existe pas encore, on l’ajoute
         if (!exists) {
             w.currencies.push(key);
         }
+
         w.balances[key] += amount;
-        emit Deposit(msg.sender, currency, amount);
+
+        emit Deposit(user, currency, amount);
     }
 
     // --- RETRAIT ---
@@ -72,68 +79,81 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
         emit Withdraw(msg.sender, currency, amount);
     }
 
-    // --- Conversion ---
-    function convert(
+    function withdrawFor(
+        address user,
+        string memory currency,
+        uint256 amount
+    ) external nonReentrant {
+        require(user != address(0), "Invalid user");
+
+        bytes32 key = keccak256(abi.encodePacked(currency));
+        Wallet storage w = userWallets[user];
+
+        require(w.balances[key] >= amount, "Fonds insuffisants");
+
+        w.balances[key] -= amount;
+        emit Withdraw(user, currency, amount);
+    }
+
+    function convertFor(
+        address user,
         string memory fromCurrency,
         string memory toCurrency,
         uint256 amountIn,
         uint256 exchangeRate,
         uint256 spread
     ) external nonReentrant {
+        require(user != address(0), "Invalid user");
+
         bytes32 fromKey = keccak256(abi.encodePacked(fromCurrency));
         bytes32 toKey = keccak256(abi.encodePacked(toCurrency));
 
         require(exchangeRate > 0, "Taux manquant");
         require(spread <= 10000, "Spread invalide");
         require(
-            userWallets[msg.sender].balances[fromKey] >= amountIn,
+            userWallets[user].balances[fromKey] >= amountIn,
             "Solde insuffisant"
         );
 
-        userWallets[msg.sender].balances[fromKey] -= amountIn;
+        userWallets[user].balances[fromKey] -= amountIn;
 
-        uint256 amountOut = (amountIn * exchangeRate * (10000 - spread)) / (10000 * 1e18);
+        uint256 amountOut = (amountIn * exchangeRate * (10000 - spread)) /
+            (10000 * 1e18);
 
-        userWallets[msg.sender].balances[toKey] += amountOut;
+        userWallets[user].balances[toKey] += amountOut;
 
-        emit Conversion(
-            msg.sender,
-            fromCurrency,
-            toCurrency,
-            amountIn,
-            amountOut
-        );
+        emit Conversion(user, fromCurrency, toCurrency, amountIn, amountOut);
     }
 
-    // --- Transfert entre utilisateurs ---
-    function transferTo(
+    function transferFor(
+        address from,
         address to,
         string memory currency,
         uint256 amount
     ) external nonReentrant {
+        require(from != address(0), "Invalid sender");
+        require(to != address(0), "Invalid receiver");
+
         bytes32 key = keccak256(abi.encodePacked(currency));
 
-        Wallet storage sender = userWallets[msg.sender];
+        Wallet storage sender = userWallets[from];
         Wallet storage receiver = userWallets[to];
 
-        require(
-            userWallets[msg.sender].balances[key] >= amount,
-            "Solde insuffisant"
-        );
-        require(to != address(0), "Adresse invalide");
+        require(sender.balances[key] >= amount, "Solde insuffisant");
 
         uint256 fee = (amount * transferFeeBps) / 10000;
         uint256 netAmount = amount - fee;
+
         sender.balances[key] -= amount;
         receiver.balances[key] += netAmount;
         userWallets[treasury].balances[key] += fee;
 
-        //Si le destinataire n’avait pas encore cette devise, on l’ajoute à sa liste
+        // Si le destinataire n'avait pas encore cette devise, on l'ajoute à sa liste
         if (receiver.balances[key] == netAmount) {
             receiver.currencies.push(key);
         }
 
-        emit Transfer(msg.sender, to, currency, netAmount, fee);
+        emit Transfer(from, to, currency, netAmount, fee);
     }
 
     // --- Lecture ---

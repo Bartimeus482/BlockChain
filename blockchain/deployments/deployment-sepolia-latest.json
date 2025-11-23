@@ -3,11 +3,11 @@
   "chainId": "11155111",
   "deployer": "0x72c4008df8e5f52F316E14D5E73fC110c641479d",
   "contracts": {
-    "MultiWalletExchange": "0x8af2702aEa389Bdc25568917965dAa74FC3C4027"
+    "MultiWalletExchange": "0x1074a2c7C2A926d718E1C5e9D74E05EE99bcaFc7"
   },
   "constructorArgs": [
     "0x72c4008df8e5f52F316E14D5E73fC110c641479d"
   ],
-  "timestamp": "2025-11-17T13:06:13.452Z",
+  "timestamp": "2025-11-23T08:37:25.126Z",
   "blockNumber": null
 }

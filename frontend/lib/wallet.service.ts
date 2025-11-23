@@ -21,6 +21,12 @@ export const WalletService = {
   deposit: (walletId: number, currency: string, amount: string) =>
     api.post("/api/wallets/deposit", { walletId, currency, amount }),
 
+  withdraw: (data: {
+    walletId: number;
+    currency: string;
+    amount: string;
+  }) => api.post("/api/wallets/withdraw", data),
+
   updateBalance: (
     walletId: number,
     data: { currency: string; amount: string; operation: "add" | "subtract" }
@@ -47,4 +53,7 @@ export const WalletService = {
 
   exportKey: (walletId: number, password: string) =>
     api.post(`/api/wallets/${walletId}/export-key`, { password }),
+
+  addCurrency: (walletId: number, currency: string) =>
+    api.post(`/api/wallets/users/${walletId}/add-currency`, { currency }),
 };
