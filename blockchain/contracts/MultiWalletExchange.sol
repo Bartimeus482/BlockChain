@@ -66,18 +66,18 @@ contract MultiWalletExchange is Ownable, ReentrancyGuard {
     }
 
     // --- RETRAIT ---
-    function withdraw(
-        string memory currency,
-        uint256 amount
-    ) external nonReentrant {
-        bytes32 key = keccak256(abi.encodePacked(currency));
-        Wallet storage w = userWallets[msg.sender];
+    // function withdraw(
+    //     string memory currency,
+    //     uint256 amount
+    // ) external nonReentrant {
+    //     bytes32 key = keccak256(abi.encodePacked(currency));
+    //     Wallet storage w = userWallets[msg.sender];
 
-        require(w.balances[key] >= amount, "Fonds insuffisants");
+    //     require(w.balances[key] >= amount, "Fonds insuffisants");
 
-        w.balances[key] -= amount;
-        emit Withdraw(msg.sender, currency, amount);
-    }
+    //     w.balances[key] -= amount;
+    //     emit Withdraw(msg.sender, currency, amount);
+    // }
 
     function withdrawFor(
         address user,

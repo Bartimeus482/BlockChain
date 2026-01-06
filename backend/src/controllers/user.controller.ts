@@ -62,15 +62,25 @@ export class UserController {
                 return res.status(400).json({ error: countryValidation.message });
             }
 
+            const hashedPhone = ethers.keccak256(
+                ethers.toUtf8Bytes(phoneHash)
+            );
+
+            console.log("Creating user on blockchain...");
+            console.log("phoneHash:", hashedPhone);
+
+
             const passwordHash = await bcrypt.hash(password, 12);
 
             const tx = await this.userManagerService.createUserFor({
                 email,
                 country,
-                phoneHash : this.simpleHash(phoneHash),
+                phoneHash : hashedPhone,
                 password,
-                metadata: metadata || ''
+                metadata: JSON.stringify(metadata || {})
             });
+
+            console.log("Transaction sent. Waiting for confirmation...");
 
             const receipt = await this.userManagerService.waitForTransaction(tx);
 
@@ -85,6 +95,8 @@ export class UserController {
                     }
                 }
             }
+
+            console.log("Extracted userId:", userId);
 
             if (!userId) {
                 throw new Error('Failed to extract userId from blockchain transaction');
@@ -104,6 +116,8 @@ export class UserController {
 
             await queryRunner.manager.save(user);
             await queryRunner.commitTransaction();
+
+            console.log("User created in database with ID:", user.id);
 
             res.json({
                 success: true,

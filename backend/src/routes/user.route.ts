@@ -192,9 +192,11 @@ router.get('/', userController.getAllUsers);
  *       - Users
  *     summary: Créer un utilisateur sans wallet
  *     description: |
- *       Crée un nouvel utilisateur sur la blockchain sans wallet associé.
- *       L'utilisateur pourra lier son wallet ultérieurement.
- *       **Nécessite les droits Account Creator.**
+ *       Crée un nouvel utilisateur **sans wallet associé**.
+ *       L'utilisateur pourra lier un wallet ultérieurement.
+ *
+ *       ⚠️ **Nécessite les droits `Account Creator`**
+ *       ⚠️ Le `phoneHash` fourni sera **rehashé côté serveur**
  *     operationId: createUserFor
  *     security:
  *       - ApiKeyAuth: []
@@ -213,29 +215,34 @@ router.get('/', userController.getAllUsers);
  *               email:
  *                 type: string
  *                 format: email
- *                 description: Email de l'utilisateur (doit être unique)
- *                 example: "john.doe@example.com"
+ *                 description: Email unique de l'utilisateur
+ *                 example: john.doe@example.com
  *               country:
  *                 type: string
  *                 minLength: 2
  *                 maxLength: 2
- *                 description: Code pays ISO (2 lettres)
- *                 example: "FR"
+ *                 description: Code pays ISO 3166-1 alpha-2
+ *                 example: FR
  *               phoneHash:
  *                 type: string
- *                 description: Hash du numéro de téléphone (keccak256)
+ *                 description: |
+ *                   Hash du numéro de téléphone (fourni par le client).
+ *                   Il sera **rehashé côté serveur** avant stockage.
  *                 example: "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
  *               password:
  *                 type: string
  *                 minLength: 8
- *                 description: Mot de passe de l'utilisateur (min 8 caractères)
- *                 example: "SecurePass123!"
+ *                 description: Mot de passe en clair (hashé côté serveur)
+ *                 example: SecurePass123!
  *               metadata:
- *                 type: string
- *                 description: Métadonnées JSON optionnelles
- *                 example: '{"firstName":"John","lastName":"Doe"}'
+ *                 type: object
+ *                 additionalProperties: true
+ *                 description: Métadonnées optionnelles (JSON libre)
+ *                 example:
+ *                   firstName: John
+ *                   lastName: Doe
  *     responses:
- *       '200':
+ *       '201':
  *         description: Utilisateur créé avec succès
  *         content:
  *           application/json:
@@ -250,20 +257,27 @@ router.get('/', userController.getAllUsers);
  *                   properties:
  *                     transactionHash:
  *                       type: string
+ *                       nullable: true
+ *                       example: "0xabc123..."
  *                     blockNumber:
  *                       type: number
+ *                       nullable: true
+ *                       example: 12345678
  *                     userId:
  *                       type: string
- *                       description: ID unique de l'utilisateur créé
+ *                       description: Identifiant blockchain de l'utilisateur
+ *                       example: "0x9f8a7b..."
  *                     message:
  *                       type: string
+ *                       example: User created successfully. Send userId and password to the user.
  *       '400':
- *         description: Données invalides ou email/téléphone déjà utilisé
+ *         description: Données invalides ou champs manquants
  *       '401':
- *         description: Non autorisé (pas de droits Account Creator)
+ *         description: Non autorisé – droits insuffisants
  *       '500':
- *         description: Erreur blockchain
+ *         description: Erreur interne ou blockchain
  */
+
 router.post('/create', userController.createUserFor);
 /**
  * @swagger
