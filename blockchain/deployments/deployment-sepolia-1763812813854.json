@@ -1,0 +1,13 @@
+{
+  "network": "sepolia",
+  "chainId": "11155111",
+  "deployer": "0x72c4008df8e5f52F316E14D5E73fC110c641479d",
+  "contracts": {
+    "MultiWalletExchange": "0xD0F46212A13B3ee80c8bf9ff37cB1EAcd1d3e73C"
+  },
+  "constructorArgs": [
+    "0x72c4008df8e5f52F316E14D5E73fC110c641479d"
+  ],
+  "timestamp": "2025-11-22T12:00:13.854Z",
+  "blockNumber": null
+}

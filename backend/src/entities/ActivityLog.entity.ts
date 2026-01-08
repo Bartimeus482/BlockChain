@@ -14,11 +14,11 @@ import { User } from './User.entity';
 @Index(['action'])
 @Index(['createdAt'])
 export class ActivityLog {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id', nullable: true })
-  userId?: string;
+  userId?: number;
 
   @ManyToOne(() => User, (user) => user.activityLogs, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'user_id' })

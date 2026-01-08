@@ -16,7 +16,6 @@ const authenticateToken = (req: any, res: Response, next: any) => {
         });
     }
 
-    // Simulation de vérification JWT
     try {
         const decoded = JSON.parse(Buffer.from(token, 'base64').toString());
         req.user = { id: decoded.userId };
@@ -29,20 +28,4 @@ const authenticateToken = (req: any, res: Response, next: any) => {
         });
     }
 };
-
-// Middleware pour définir le signer si fourni
-// router.use((req: Request, res: Response, next) => {
-//     const privateKey = req.headers['x-private-key'] as string;
-//     if (privateKey && privateKey !== 'undefined') {
-//         try {
-//             blockchain.setSigner(privateKey);
-//         } catch (error) {
-//             return res.status(400).json({
-//                 success: false,
-//                 error: 'Format de clé privée invalide'
-//             });
-//         }
-//     }
-//     next();
-// });
 export { router as authRouter, authenticateToken };

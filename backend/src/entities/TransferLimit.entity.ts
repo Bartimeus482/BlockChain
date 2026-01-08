@@ -14,18 +14,18 @@ import { User } from './User.entity';
 @Unique(['userId', 'period', 'periodStart'])
 @Index(['userId'])
 export class TransferLimit {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id' })
-  userId!: string;
+  userId!: number;
 
   @ManyToOne(() => User, (user) => user.transferLimits, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user!: User;
 
   @Column()
-  period!: string; // 'daily', 'monthly'
+  period!: string;
 
   @Column({ name: 'period_start', type: 'timestamp' })
   periodStart!: Date;

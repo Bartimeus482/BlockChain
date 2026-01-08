@@ -1,6 +1,5 @@
-import { BigNumberish } from 'ethers';
+// Types pour les contrats
 
-// Types généraux
 export interface ContractAddresses {
   testToken: string;
   userManager: string;
@@ -10,148 +9,390 @@ export interface ContractAddresses {
   escrow: string;
 }
 
-// UserManager Types
-export enum KYCStatus {
-  NONE = 0,
-  PENDING = 1,
-  VERIFIED = 2,
-  REJECTED = 3,
-  SUSPENDED = 4
-}
+// ========== USER MANAGER TYPES ==========
 
-export enum UserLevel {
-  BASIC = 0,
-  VERIFIED = 1,
-  PREMIUM = 2,
-  BUSINESS = 3
-}
-
-export interface User {
-  userId: BigNumberish;
+export interface UserInfo {
+  userId: string;
   email: string;
   country: string;
   phoneHash: string;
-  kycStatus: KYCStatus;
-  userLevel: UserLevel;
+  walletAddress: string;
   isActive: boolean;
-  registrationDate: BigNumberish;
-  lastLoginDate: BigNumberish;
-  failedLoginAttempts: BigNumberish;
+  createdAt: bigint;
+  lastLoginDate: bigint;
+  failedLoginAttempts: bigint;
   metadata: string;
 }
 
-// Limites utilisateur
-export interface UserLimits {
-  dailyTransferLimit: BigNumberish;
-  monthlyTransferLimit: BigNumberish;
-  maxWallets: BigNumberish;
-  canCreateBusinessWallet: boolean;
+export interface SessionInfo {
+  isActive: boolean;
+  loginTime: bigint;
+  lastActivity: bigint;
+  email: string;
 }
 
-// MultiWallet Types
+// DTO pour la création d'utilisateur par un account creator
+export interface CreateUserForDto {
+  email: string;
+  country: string;
+  phoneHash: string;
+  password: string;
+  metadata?: string;
+}
+
+// DTO pour lier un wallet à un compte
+export interface LinkWalletDto {
+  email: string;
+  password: string;
+}
+
+// DTO pour le login
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+// DTO pour changer le mot de passe
+export interface ChangePasswordDto {
+  oldPassword: string;
+  newPassword: string;
+}
+
+// DTO pour mettre à jour les informations utilisateur
+export interface UpdateUserDto {
+  email: string;
+  country: string;
+  metadata?: string;
+}
+
+// DTO pour l'inscription directe (si nécessaire)
+export interface RegisterUserDto {
+  email: string;
+  country: string;
+  phoneHash: string;
+  metadata?: string;
+}
+
+// ========== WALLET TYPES ==========
+
 export enum WalletType {
-  PERSONAL = 0,
-  FAMILY = 1,
-  BUSINESS = 2,
-  SAVINGS = 3,
-  CUSTOM = 4
+  PERSONAL = 'PERSONAL',
+  BUSINESS = 'BUSINESS',
+  SAVINGS = 'SAVINGS',
+  SHARED = 'SHARED'
 }
 
-// Statut du portefeuille
 export enum WalletStatus {
-  ACTIVE = 0,
-  FROZEN = 1,
-  CLOSED = 2
+  ACTIVE = 'ACTIVE',
+  FROZEN = 'FROZEN',
+  CLOSED = 'CLOSED',
 }
 
-// Structure du portefeuille
-export interface Wallet {
-  walletId: BigNumberish;
+export interface WalletInfo {
+  walletId: bigint;
   owner: string;
   label: string;
   walletType: WalletType;
   currency: string;
-  balance: BigNumberish;
-  dailySpentLimit: BigNumberish;
-  dailySpent: BigNumberish;
-  lastSpendDate: BigNumberish;
+  balance: bigint;
+  dailySpentLimit: bigint;
+  dailySpent: bigint;
+  lastSpendDate: bigint;
   status: WalletStatus;
-  createdAt: BigNumberish;
-  lastActivity: BigNumberish;
+  createdAt: bigint;
+  lastActivity: bigint;
   metadata: string;
 }
 
-// Solde par devise
-export interface CurrencyBalance {
-  balance: BigNumberish;
-  lastUpdated: BigNumberish;
-}
-
-// Exchange Types
-export interface ExchangeRate {
+export interface CreateWalletDto {
+  label: string;
+  walletType: WalletType;
   currency: string;
-  rate: BigNumberish;
-  spread: BigNumberish;
+  dailySpentLimit: string; // En ether (sera converti en wei)
+  metadata?: string;
 }
 
-// Escrow Types
-export interface EscrowData {
-  sender: string;
-  receiver: string;
-  amount: BigNumberish;
-  secretHash: string;
-  released: boolean;
+export interface UpdateWalletDto {
+  walletId: number;
+  newLabel: string;
+  newDailyLimit: string; // En ether
+  newMetadata?: string;
 }
 
-// API Response Types
-export interface ApiResponse<T = any> {
+export interface BalanceUpdateDto {
+  walletId: number;
+  currency: string;
+  amount: string; // En ether
+}
+
+// ========== DEPRECATED (limites transférées supprimées) ==========
+// Ces types sont conservés pour rétrocompatibilité mais ne sont plus utilisés
+
+export interface SetLimitsDto {
+  dailyLimit: string;
+  monthlyLimit: string;
+}
+
+export interface CustomLimitsDto {
+  userAddress: string;
+  dailyLimit: string;
+  monthlyLimit: string;
+}
+
+// ========== UTILITY TYPES ==========
+
+export interface TransactionReceipt {
+  blockHash: string;
+  blockNumber: number;
+  transactionHash: string;
+  gasUsed: bigint;
+  effectiveGasPrice: bigint;
+  status: number;
+}
+
+export interface NetworkConfig {
+  name: string;
+  rpcUrl: string;
+  chainId: number;
+  blockExplorer?: string;
+  nativeCurrency?: {
+    name: string;
+    symbol: string;
+    decimals: number;
+  };
+}
+
+// ========== RESPONSE TYPES ==========
+
+export interface ApiResponse<T> {
   success: boolean;
   data?: T;
   error?: string;
+  transactionHash?: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+// ========== EVENT TYPES ==========
+
+export interface UserCreatedEvent {
+  userId: string;
+  email: string;
+  country: string;
+  timestamp: bigint;
+}
+
+export interface WalletLinkedEvent {
+  userId: string;
+  walletAddress: string;
+  timestamp: bigint;
+}
+
+export interface UserLoggedInEvent {
+  wallet: string;
+  email: string;
+  timestamp: bigint;
+}
+
+export interface UserLoggedOutEvent {
+  wallet: string;
+  email: string;
+  timestamp: bigint;
+}
+
+export interface LoginAttemptEvent {
+  wallet: string;
+  success: boolean;
+  timestamp: bigint;
+}
+
+export interface AccountLockedEvent {
+  wallet: string;
+  timestamp: bigint;
+}
+
+export interface PasswordChangedEvent {
+  wallet: string;
+  timestamp: bigint;
+}
+
+// ========== VALIDATION TYPES ==========
+
+export interface ValidationResult {
+  valid: boolean;
+  message?: string;
+}
+
+export interface UserValidation {
+  email: ValidationResult;
+  password: ValidationResult;
+  country: ValidationResult;
+}
+
+// ========== QUERY FILTERS ==========
+
+export interface UserFilter {
+  isActive?: boolean;
+  country?: string;
+  searchEmail?: string;
+  createdAfter?: number;
+  createdBefore?: number;
+}
+
+export interface WalletFilter {
+  owner?: string;
+  walletType?: WalletType;
+  status?: WalletStatus;
+  currency?: string;
+  minBalance?: string;
+}
+
+// ========== STATISTICS TYPES ==========
+
+export interface UserStatistics {
+  totalUsers: number;
+  activeUsers: number;
+  inactiveUsers: number;
+  lockedAccounts: number;
+  usersWithWallet: number;
+  usersWithoutWallet: number;
+}
+
+export interface WalletStatistics {
+  totalWallets: number;
+  activeWallets: number;
+  frozenWallets: number;
+  closedWallets: number;
+  totalBalance: string;
+  averageBalance: string;
+}
+
+// ========== HELPER TYPES ==========
+
+export type UserId = string; // bytes32
+export type WalletAddress = string; // address (0x...)
+export type TransactionHash = string; // 0x...
+
+export interface UserWithWallet extends UserInfo {
+  hasWallet: boolean;
+  isLoggedIn: boolean;
+  sessionInfo?: SessionInfo;
+}
+
+// ========== ERROR TYPES ==========
+
+export enum ErrorCode {
+  USER_NOT_FOUND = 'USER_NOT_FOUND',
+  EMAIL_EXISTS = 'EMAIL_EXISTS',
+  PHONE_EXISTS = 'PHONE_EXISTS',
+  WALLET_ALREADY_LINKED = 'WALLET_ALREADY_LINKED',
+  INVALID_CREDENTIALS = 'INVALID_CREDENTIALS',
+  ACCOUNT_LOCKED = 'ACCOUNT_LOCKED',
+  NOT_LOGGED_IN = 'NOT_LOGGED_IN',
+  UNAUTHORIZED = 'UNAUTHORIZED',
+  CONTRACT_ERROR = 'CONTRACT_ERROR',
+  NETWORK_ERROR = 'NETWORK_ERROR',
+  VALIDATION_ERROR = 'VALIDATION_ERROR'
+}
+
+export interface ContractError {
+  code: ErrorCode;
+  message: string;
+  details?: any;
+  transactionHash?: string;
+}
+
+// ========== ADMIN TYPES ==========
+
+export interface AdminAction {
+  action: 'deactivate' | 'reactivate' | 'unlock' | 'setCreator';
+  targetUserId?: string;
+  targetAddress?: string;
+  params?: any;
+  executedBy: string;
+  executedAt: number;
+}
+
+export interface AccountCreatorInfo {
+  address: string;
+  isEnabled: boolean;
+  usersCreated: number;
+  addedAt: number;
+}
+
+// ========== BATCH OPERATIONS ==========
+
+export interface BatchCreateUsersDto {
+  users: CreateUserForDto[];
+}
+
+export interface BatchCreateUsersResult {
+  successful: UserCreatedEvent[];
+  failed: {
+    user: CreateUserForDto;
+    error: string;
+  }[];
+}
+import { BigNumberish } from 'ethers';
+
+// ========== EXPORT TYPES ==========
+
+export interface UserExportData {
+  userId: string;
+  email: string;
+  country: string;
+  walletAddress: string;
+  isActive: boolean;
+  createdAt: string;
+  lastLoginDate: string;
+  metadata: any;
+}
+
+export interface WalletExportData {
+  walletId: string;
+  owner: string;
+  label: string;
+  walletType: string;
+  currencies: string[];
+  balances: { [currency: string]: string };
+  status: string;
+  createdAt: string;
+}
+
+// ========== AUDIT TYPES ==========
+
+export interface AuditLog {
+  eventType: string;
+  userId?: string;
+  walletAddress?: string;
+  action: string;
+  params?: any;
+  transactionHash: string;
+  blockNumber: number;
   timestamp: number;
 }
 
-// Transaction Types
+export interface AuditFilter {
+  eventType?: string;
+  userId?: string;
+  walletAddress?: string;
+  fromBlock?: number;
+  toBlock?: number;
+  fromDate?: number;
+  toDate?: number;
+}
+
 export interface TransactionResult {
   hash: string;
   blockNumber?: number;
   gasUsed?: BigNumberish;
   status?: number;
-}
-
-// Request Types
-export interface RegisterUserRequest {
-  address: string;
-  email: string;
-  country: string;
-  phoneHash: string;
-  metadata?: string;
-}
-
-export interface CreateWalletRequest {
-  label: string;
-  walletType: WalletType;
-  currency: string;
-  dailySpentLimit: BigNumberish;
-  metadata?: string;
-}
-
-export interface UpdateWalletRequest {
-  walletId: BigNumberish;
-  newLabel: string;
-  newDailyLimit: BigNumberish;
-  newMetadata?: string;
-}
-
-export interface CreateEscrowRequest {
-  receiver: string;
-  amount: BigNumberish;
-  secret: string;
-}
-
-export interface ReleaseEscrowRequest {
-  escrowId: BigNumberish;
-  secret: string;
 }
 
 export interface SetExchangeRateRequest {
@@ -163,5 +404,5 @@ export interface SetExchangeRateRequest {
 export interface ConvertRequest {
   currency: string;
   amount: BigNumberish;
-  fromToken?: boolean; // true = token vers devise, false = devise vers token
+  fromToken?: boolean;
 }

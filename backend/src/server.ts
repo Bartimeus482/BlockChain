@@ -2,18 +2,18 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { databaseInitializer } from './config/database.init';
-//import { blockchainInitializer } from './config/blockchain.init';
 import app from './app';
-import { authRouter } from './routes/auth.route';
-import { Wallet } from "ethers";
 import {userRouter} from "./routes/user.route";
+import {walletRouter} from "./routes/wallets.route";
+//import { exchangeRouter } from './routes/exchange.routes';
+import { treasuryRouter } from './routes/treasury.routes';
+
 dotenv.config();
 
 const PORT = process.env.PORT || 3001;
 
-// Middleware
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || '*',
+  origin: ['http://localhost:3002'],
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-private-key']
 }));
@@ -22,23 +22,17 @@ app.use(express.json({ limit: '10mb' }));
 //app.use(express.urlencoded({ extended: true }));
 
 
-// Routes business principales
-app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter)
+app.use('/api/wallets', walletRouter)
+// Routes business principales
+app.use('/api/treasury', treasuryRouter);
 
-// Fonction de démarrage du serveur
+
 const startServer = async () => {
   try {
-    // 1. Initialiser la base de données
     await databaseInitializer.initialize();
-
-    // 2. Initialiser le service blockchain
-    //await blockchainInitializer.initialize();
-
-    // 3. Démarrer le serveur HTTP
     const server = app.listen(PORT, () => {});
 
-    // Gestion de l'arrêt propre
     const gracefulShutdown = async (signal: string) => {
       console.log(`\n${signal} reçu, arrêt en cours...`);
       
@@ -49,7 +43,6 @@ const startServer = async () => {
           console.log('Serveur HTTP arrêté');
         }
         
-        // Fermer les connexions
         try {
           await databaseInitializer.close();
         } catch (error) {

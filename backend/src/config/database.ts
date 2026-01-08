@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { User } from '../entities/User.entity';
 import { KYCDocument } from '../entities/KYCDocument.entity';
 import { Wallet } from '../entities/Wallet.entity';
-import { CurrencyBalance } from '../entities/CurrencyBalance.entity';
+import { WalletBalance } from '../entities/CurrencyBalance.entity';
 import { Beneficiary } from '../entities/Beneficiary.entity';
 import { Transaction } from '../entities/Transaction.entity';
 import { Escrow } from '../entities/Escrow.entity';
@@ -18,11 +18,6 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-console.log('Database Config:');
-console.log(` Host: ${process.env.DB_HOST}`);
-console.log(` Port: ${process.env.DB_PORT}`);
-console.log(` Username: ${process.env.DB_USERNAME}`);
-console.log(` Database: ${process.env.DB_DATABASE}`);
 // console
 export const AppDataSource = new DataSource({
   type: 'mysql',
@@ -37,7 +32,7 @@ export const AppDataSource = new DataSource({
     User,
     KYCDocument,
     Wallet,
-    CurrencyBalance,
+    WalletBalance,
     Beneficiary,
     Transaction,
     Escrow,

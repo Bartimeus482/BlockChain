@@ -1,39 +1,55 @@
-import {ethers, Contract, Wallet, JsonRpcProvider, FallbackProvider} from 'ethers';
-import {ABIS, CONTRACT_ADDRESSES, NETWORKS, DEFAULT_CONFIG} from '../config/contracts';
+import { ethers, Contract, Wallet, JsonRpcProvider, FallbackProvider } from 'ethers';
+import { ABIS, CONTRACT_ADDRESSES, NETWORKS, DEFAULT_CONFIG } from '../config/contracts';
 
-import {TransactionResult} from '../types/contrats';
+import { TransactionResult } from '../types/contrats';
 
 export class BlockchainService {
 
     // variable
-    private provider: ethers.JsonRpcProvider;
+    private provider: ethers.JsonRpcProvider | ethers.FallbackProvider;
     private signer?: ethers.Wallet;
     private contracts: { [key: string]: Contract } = {};
     private providerBackoff: Map<string, number> = new Map();
     //constructeur
     constructor(networkName: string = 'sepolia', privateKey?: string) {
+        const envRpc = process.env.SEPOLIA_RPC_URL;
         const network = NETWORKS[networkName as keyof typeof NETWORKS];
-        if (!network) throw new Error(`Network ${networkName} not supported`);
-        this.provider = this.createFallbackProvider(network);
+
+        if (!network && !envRpc)
+            throw new Error(`Network ${networkName} not supported and no SEPOLIA_RPC_URL provided`);
+
+        if (envRpc) {
+            console.log("✅ Using SEPOLIA_RPC_URL from .env:", envRpc);
+            this.provider = new ethers.JsonRpcProvider(envRpc);
+        } else {
+            this.provider = this.createFallbackProvider(network);
+        }
+
         this.signer = new ethers.Wallet(process.env.DEFAULT_PRIVATE_KEY!, this.provider);
         this.initializeContracts();
     }
 
     /*** Créer un provider avec fallback automatique*/
-    private createFallbackProvider(network: { rpcUrl?: string, rpcUrls?: string[] }) {
+    /*** Créer un provider avec fallback automatique et timeout étendu (compatible ethers v6) */
+    private createFallbackProvider(network: { rpcUrl?: string; rpcUrls?: string[] }) {
         const envUrls = [
+            process.env.SEPOLIA_RPC_URL,
             process.env.ALCHEMY_SEPOLIA_RPC,
             process.env.INFURA_SEPOLIA_RPC,
             process.env.TENDERLY_SEPOLIA_RPC,
             process.env.PUBLICNODE_SEPOLIA_RPC
         ].filter(Boolean) as string[];
 
-        const urls = (network.rpcUrls && network.rpcUrls.length)
-            ? network.rpcUrls.slice()
-            : (envUrls.length ? envUrls : (network.rpcUrl ? [network.rpcUrl] : []));
+        const urls =
+            (network.rpcUrls && network.rpcUrls.length)
+                ? network.rpcUrls.slice()
+                : (envUrls.length
+                    ? envUrls
+                    : (network.rpcUrl ? [network.rpcUrl] : [])
+                );
 
         const now = Date.now();
-        const activeUrls = urls.filter(u => {
+        const activeUrls = urls.filter((u) => {
             const until = this.providerBackoff.get(u) || 0;
             return until <= now;
         });
@@ -41,21 +57,37 @@ export class BlockchainService {
         // Si aucun provider "actif", on retente avec toutes les urls (on évite de staller l'app)
         const finalUrls = activeUrls.length ? activeUrls : urls;
 
-        // Construire les JsonRpcProvider
-        const providers = finalUrls.map(u => new JsonRpcProvider(u));
+        // 🧩 Création des providers avec timeout manuel
+        const providers = finalUrls.map((u) => {
+            const provider = new JsonRpcProvider(u);
 
-        // Si une seule URL, renvoyer un JsonRpcProvider simple
+            // Patch du timeout manuel (Ethers v6 ne permet plus de le passer en options)
+            const originalSend = provider.send.bind(provider);
+            provider.send = async (method: string, params: any[]) => {
+                return await Promise.race([
+                    originalSend(method, params),
+                    new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error("⏱️ RPC timeout after 60s")), 60000)
+                    ),
+                ]);
+            };
+
+            return provider;
+        });
+
         if (providers.length === 1) {
+            console.log(`✅ Provider unique utilisé : ${finalUrls[0]}`);
             return providers[0];
         }
 
-        // Construire le FallbackProvider (priorité équivalente)
-        const fallback = new (ethers as any).providers.FallbackProvider(
-            providers.map((p: any) => ({provider: p, priority: 1, weight: 1})),
+        // 🔁 Fallback provider
+        console.log(`✅ FallbackProvider actif avec ${providers.length} URLs`);
+        return new ethers.FallbackProvider(
+            providers.map((p) => ({ provider: p, priority: 1, weight: 1 })),
+            1 // quorum : 1 provider qui répond suffit
         );
-
-        return fallback;
     }
+
 
 
     /*** Exécuter une transaction avec retry automatique*/
@@ -65,7 +97,6 @@ export class BlockchainService {
             throw new Error('Signer required for transactions');
         }
 
-        // Connecter le contrat au signer avant toute opération
         const contractWithSigner = contract.connect(this.signer);
         const maxRetries = 3;
         let lastError: any;
@@ -183,7 +214,7 @@ export class BlockchainService {
 
         this.contracts = {
             testToken: new Contract(CONTRACT_ADDRESSES.testToken, ABIS.TestToken, signerOrProvider),
-            userManager: new Contract(CONTRACT_ADDRESSES.userManager, ABIS.UserManager.abi, signerOrProvider),
+            userManager: new Contract(CONTRACT_ADDRESSES.userManager, ABIS.UserManager, signerOrProvider),
             multiWallet: new Contract(CONTRACT_ADDRESSES.multiWallet, ABIS.MultiWallet, signerOrProvider),
             treasury: new Contract(CONTRACT_ADDRESSES.treasury, ABIS.TreasuryContract, signerOrProvider),
             exchange: new Contract(CONTRACT_ADDRESSES.exchange, ABIS.ExchangeContract, signerOrProvider),
@@ -243,15 +274,7 @@ export class BlockchainService {
         return ethers.formatEther(balance);
     }
 
-    parseEther(value: string): bigint {
-        return ethers.parseEther(value);
-    }
-
-    formatEther(value: bigint): string {
-        return ethers.formatEther(value);
-    }
-
-    keccak256(data: string): string {
-        return ethers.keccak256(ethers.toUtf8Bytes(data));
-    }
+    parseEther(value: string): bigint {return ethers.parseEther(value);}
+    formatEther(value: bigint): string {return ethers.formatEther(value);}
+    keccak256(data: string): string {return ethers.keccak256(ethers.toUtf8Bytes(data));}
 }

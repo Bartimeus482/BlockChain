@@ -2,27 +2,32 @@ import { ApiResponse, ConvertRequest, SetExchangeRateRequest, TransactionResult 
 import { BlockchainService } from "./BlockchainService";
 
 export class ExchangeService {
-  constructor(private blockchain: BlockchainService) {}
+  constructor(private blockchain: BlockchainService) { }
 
-  async setExchangeRate(request: SetExchangeRateRequest): Promise<ApiResponse<TransactionResult>> {
+  async setExchangeRate(request: SetExchangeRateRequest) {
     try {
-      // D'abord définir le taux
+      // Définir le taux
       const rateResult = await this.blockchain.executeTransaction(
         this.blockchain.exchange,
         'setExchangeRate',
         [request.currency, request.rate]
       );
 
-      // Ensuite définir le spread
+      // Définir le spread
       await this.blockchain.executeTransaction(
         this.blockchain.exchange,
         'setSpread',
         [request.currency, request.spreadBps]
       );
 
+      // ✅ Conversion BigInt → string
+      const safeResult = JSON.parse(JSON.stringify(rateResult, (_, value) =>
+        typeof value === "bigint" ? value.toString() : value
+      ));
+
       return {
         success: true,
-        data: rateResult,
+        data: safeResult,
         timestamp: Date.now()
       };
     } catch (error: any) {
@@ -34,7 +39,7 @@ export class ExchangeService {
     }
   }
 
-  async convertToToken(request: ConvertRequest): Promise<ApiResponse<TransactionResult>> {
+  async convertToToken(request: ConvertRequest) {
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.exchange,
@@ -42,9 +47,14 @@ export class ExchangeService {
         [request.currency, request.amount]
       );
 
+      // ✅ Conversion BigInt → string
+      const safeResult = JSON.parse(JSON.stringify(result, (_, value) =>
+        typeof value === "bigint" ? value.toString() : value
+      ));
+
       return {
         success: true,
-        data: result,
+        data: safeResult,
         timestamp: Date.now()
       };
     } catch (error: any) {
@@ -56,7 +66,7 @@ export class ExchangeService {
     }
   }
 
-  async convertFromToken(request: ConvertRequest): Promise<ApiResponse<TransactionResult>> {
+  async convertFromToken(request: ConvertRequest){
     try {
       const result = await this.blockchain.executeTransaction(
         this.blockchain.exchange,
@@ -64,9 +74,14 @@ export class ExchangeService {
         [request.currency, request.amount]
       );
 
+      // ✅ Conversion BigInt → string
+      const safeResult = JSON.parse(JSON.stringify(result, (_, value) =>
+        typeof value === "bigint" ? value.toString() : value
+      ));
+
       return {
         success: true,
-        data: result,
+        data: safeResult,
         timestamp: Date.now()
       };
     } catch (error: any) {

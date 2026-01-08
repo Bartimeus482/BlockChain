@@ -271,12 +271,7 @@ contract MultiWallet is Ownable, ReentrancyGuard, Pausable {
      * @param _dailySpentLimit Limite de dépenses quotidiennes
      * @param _metadata Métadonnées (JSON)
      */
-    function createWallet(
-        string memory _label,
-        WalletType _walletType,
-        string memory _currency,
-        uint256 _dailySpentLimit,
-        string memory _metadata
+    function createWallet(string memory _label, WalletType _walletType, string memory _currency, uint256 _dailySpentLimit, string memory _metadata
     ) external onlyRegisteredUser whenNotPaused validCurrency(_currency) returns (uint256) {
         require(bytes(_label).length > 0, "MultiWallet: Label cannot be empty");
         require(bytes(_label).length <= 50, "MultiWallet: Label too long");
